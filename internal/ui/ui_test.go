@@ -49,7 +49,7 @@ func (d *driver) check() string {
 		}
 	}
 	if !strings.Contains(v, "Dots RTX") || !strings.Contains(v, "v9.9.9") ||
-		!strings.Contains(v, "Copyright (C) 2027, Cordya AI. All rights reserved.") {
+		!strings.Contains(v, "Copyright (C) 2027, Cordya AI.") {
 		d.t.Fatalf("no banner:\n%s", v)
 	}
 	return v

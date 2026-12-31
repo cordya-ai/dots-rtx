@@ -54,7 +54,7 @@ var bigLogo = []string{
 }
 
 // Copyright is shown under the name on every screen.
-const Copyright = "Copyright (C) 2027, Cordya AI. All rights reserved."
+const Copyright = "Copyright (C) 2027, Cordya AI."
 
 // hugeLogo is drawn from square dots, two columns wide and one line high.
 var hugeLogo = dots(

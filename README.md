@@ -5,7 +5,7 @@ Dots RTX is a terminal app that installs and uninstalls applications on an RTX
 Spark ProArt P16, in Windows 11 on Arm and in Ubuntu under WSL 2. Native ARM64
 applications go first, then emulated ones, then those nobody has verified.
 
-Copyright (C) 2027, Cordya AI. All rights reserved.
+Copyright (C) 2027, Cordya AI. Released under the [MIT License](LICENSE).
 
 > **Not yet tried on a real P16.** The tests use stand-ins for the Windows
 > tools. Run the simulation first, then install two or three small
