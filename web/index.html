@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#10140f">
+<title>Dots RTX @VERSION@</title>
+<style>
+:root { color-scheme: dark; --bg: #10140f; --panel: #171c15; --line: #39423a; --text: #f2f5ee; --soft: #aab3a9; --green: #76b900; --mint: #b9f04a; --amber: #f2b134; --mono: "Cascadia Mono", ui-monospace, Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1.0625rem/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 62rem; margin: 0 auto; padding: clamp(2.5rem, 7vw, 5.5rem) 1.25rem 4rem; }
+h1 { margin: 0; font-size: clamp(2.75rem, 9vw, 5.25rem); line-height: 1; letter-spacing: -.035em; font-weight: 700; }
+h1 span { color: var(--green); }
+.lead { max-width: 38rem; margin: 1.25rem 0 2rem; font-size: 1.25rem; color: var(--soft); text-wrap: pretty; }
+.get { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; }
+.button { background: var(--green); color: var(--bg); font-weight: 700; padding: .85rem 1.5rem; border-radius: .4rem; text-decoration: none; }
+.button:hover { background: var(--mint); }
+.button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.get p { margin: 0; color: var(--soft); font-size: .95rem; }
+pre { margin: 3rem 0; padding: 1.25rem; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: .5rem; font: .8125rem/1.35 var(--mono); }
+pre b { color: var(--mint); font-weight: 400; } pre i { color: var(--soft); font-style: normal; } pre u { color: var(--green); text-decoration: none; }
+section { border-top: 1px solid var(--line); padding: 1.75rem 0; display: grid; gap: .5rem 2.5rem; }
+h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+section > div > :first-child { margin-top: 0; } section > div > :last-child { margin-bottom: 0; }
+ol { padding-left: 1.25rem; } li + li { margin-top: .5rem; }
+code { font-family: var(--mono); font-size: .9em; color: var(--mint); overflow-wrap: anywhere; }
+.warn h2 { color: var(--amber); }
+@media (min-width: 46rem) { section { grid-template-columns: 15rem 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dots <span>RTX</span></h1>
+  <p class="lead">Choose the applications you want on an RTX Spark ProArt P16. Dots RTX installs them in Windows and in Ubuntu under WSL 2, native ARM64 first.</p>
+  <div class="get">
+    <a class="button" href="/dots-rtx.exe" download>Download for Windows on Arm</a>
+    <p>Version @VERSION@, @SIZE@ MB</p>
+  </div>
+  <pre aria-label="The run screen of Dots RTX">
+<b>█▀▄ █▀█ ▀█▀ █▀   █▀█ ▀█▀ ▀▄▀</b>   Dots RTX  <u>v@VERSION@</u>
+<b>█▄▀ █▄█  █  ▄█   █▀▄  █  █ █</b>   <i>Installing   0:05</i>
+
+Overall  4 of 184                                            <b>  3%</b>
+<u>██</u><i>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</i>
+
+<u>✓</u> Git LFS          <u>ARM64</u>   Installed
+<u>✓</u> CMake            <u>ARM64</u>   Installed
+<b>▶</b> Python 3.13      <u>ARM64</u>   Working
+<i>· Node.js LTS      ARM64</i>
+
+<b>p</b> <i>pause</i>   <b>c</b> <i>cancel</i></pre>
+  <section class="warn">
+    <h2>Not yet tried on a real P16</h2>
+    <div><p>This version was tested with stand-ins for the Windows tools. Try the simulation first, then install two or three small applications before a long list.</p></div>
+  </section>
+  <section>
+    <h2>First run</h2>
+    <div><ol>
+      <li>Open Windows Terminal in your download folder and run <code>.\dots-rtx.exe --simulate</code>. It shows the whole interface and changes nothing.</li>
+      <li>Open <code>dots-rtx.exe</code> as administrator. The file is not signed, so Windows may ask you to confirm.</li>
+      <li>Select applications with Space, press Enter to review them, and Enter again to start.</li>
+    </ol></div>
+  </section>
+  <section>
+    <h2>Pause, cancel, uninstall</h2>
+    <div><p>Press <code>p</code> to pause and <code>c</code> to cancel. Downloads stop at once. An installer that is already changing Windows finishes first. The Installed view shows what is on the computer and uninstalls what you select.</p></div>
+  </section>
+  <section>
+    <h2>Check the file</h2>
+    <div><p>SHA-256: <code>@SHA256@</code></p></div>
+  </section>
+</main>
+</body>
+</html>

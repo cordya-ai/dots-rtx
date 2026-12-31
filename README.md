@@ -49,3 +49,6 @@ Windows may ask you to confirm the first time.
 
 The tests run on Linux or macOS with stand-ins for the Windows tools. The
 catalog is `internal/catalog/catalog.json`.
+
+`web/` is the download page. Vercel builds it, together with the program, from
+`vercel.json`.
