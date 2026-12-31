@@ -1,0 +1,587 @@
+// Package ui is the terminal interface.
+package ui
+
+import (
+	"fmt"
+	"runtime"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/evandroreis-cordya/dots-rtx/internal/catalog"
+	"github.com/evandroreis-cordya/dots-rtx/internal/engine"
+	"github.com/evandroreis-cordya/dots-rtx/internal/plan"
+)
+
+type screen int
+
+const (
+	home screen = iota
+	install
+	installed
+	review
+	running
+)
+
+type Model struct {
+	version   string
+	cat       *catalog.Catalog
+	backend   engine.Backend
+	dir       string
+	simulated bool
+
+	w, h     int
+	tick     int
+	screen   screen
+	menu     int
+	scanning bool
+	scanned  bool
+	inv      map[string]string
+	problems []string
+	pick     list // applications to install
+	drop     list // applications to uninstall
+	note     string
+
+	plan    *plan.Plan
+	planErr error
+	scroll  int
+	from    screen
+
+	eng     *engine.Engine
+	snap    engine.Snapshot
+	dialog  dialog
+	result  int
+	rescan  bool // the list of installed apps is older than the last run
+	quitNow bool
+}
+
+type dialog int
+
+const (
+	noDialog dialog = iota
+	cancelDialog
+	forceDialog
+)
+
+type (
+	tickMsg time.Time
+	scanMsg struct {
+		inv      map[string]string
+		problems []string
+	}
+)
+
+func New(version string, c *catalog.Catalog, b engine.Backend, dir string, simulated bool) *Model {
+	m := &Model{version: version, cat: c, backend: b, dir: dir, simulated: simulated, inv: map[string]string{}, w: 100, h: 30}
+	m.pick.selected, m.drop.selected = map[string]bool{}, map[string]bool{}
+	m.drop.remove = true
+	for _, it := range c.Items {
+		m.pick.selected[it.ID] = it.Default
+	}
+	m.pick.build(m)
+	m.drop.build(m)
+	return m
+}
+
+func (m *Model) has(id string) bool { _, ok := m.inv[id]; return ok }
+
+func (m *Model) installedSet() map[string]bool {
+	s := map[string]bool{}
+	for id := range m.inv {
+		s[id] = true
+	}
+	return s
+}
+
+func (m *Model) scan() tea.Cmd {
+	if m.scanning {
+		return nil
+	}
+	m.scanning = true
+	return func() tea.Msg {
+		inv, problems := m.backend.Scan(m.cat)
+		return scanMsg{inv, problems}
+	}
+}
+
+func tick() tea.Cmd {
+	return tea.Tick(120*time.Millisecond, func(t time.Time) tea.Msg { return tickMsg(t) })
+}
+
+func (m *Model) Init() tea.Cmd {
+	return tea.Batch(tea.SetWindowTitle("Dots RTX "+m.version), m.scan(), tick())
+}
+
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.w, m.h = msg.Width, msg.Height
+	case tickMsg:
+		m.tick++
+		var cmd tea.Cmd
+		if m.eng != nil && m.screen == running {
+			was := m.snap.Finished
+			m.snap = m.eng.Snapshot()
+			if m.snap.Finished && !was {
+				m.dialog, m.result = noDialog, 0
+				cmd = m.scan()
+				if m.quitNow {
+					return m, tea.Quit
+				}
+			}
+		}
+		return m, tea.Batch(cmd, tick())
+	case scanMsg:
+		m.scanning, m.scanned = false, true
+		m.inv, m.problems = msg.inv, msg.problems
+		if m.inv == nil {
+			m.inv = map[string]string{}
+		}
+		m.pick.build(m)
+		m.drop.build(m)
+	case tea.KeyMsg:
+		return m.key(msg)
+	}
+	return m, nil
+}
+
+func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	k := msg.String()
+	m.note = ""
+	if m.screen == running {
+		return m.runKey(k)
+	}
+	if k == "ctrl+c" {
+		return m, tea.Quit
+	}
+	switch m.screen {
+	case home:
+		return m.homeKey(k)
+	case install, installed:
+		l := &m.pick
+		if m.screen == installed {
+			l = &m.drop
+		}
+		if l.key(m, k, msg.Runes) {
+			return m, nil
+		}
+		switch k {
+		case "tab":
+			m.screen = install + installed - m.screen
+		case "esc":
+			m.screen = home
+		case "q":
+			return m, tea.Quit
+		case "enter":
+			if l.count(m) == 0 {
+				m.note = "Select at least one application with Space."
+			} else if m.scanning {
+				m.note = "Still looking at what is installed. Try again in a moment."
+			} else {
+				m.openReview()
+			}
+		}
+	case review:
+		switch k {
+		case "esc", "backspace":
+			m.screen = m.from
+		case "up", "k":
+			m.scroll--
+		case "down", "j":
+			m.scroll++
+		case "pgup":
+			m.scroll -= 10
+		case "pgdown", " ":
+			m.scroll += 10
+		case "A":
+			if m.needsAdmin() > 0 {
+				st := engine.NewStore(m.dir, m.plan.Remove, m.selectedIDs())
+				if err := st.Save(); err != nil {
+					m.note = err.Error()
+				} else if err := engine.RelaunchElevated(); err != nil {
+					m.note = "Windows did not open it as administrator."
+				} else {
+					return m, tea.Quit
+				}
+			}
+		case "enter":
+			if m.planErr == nil && len(m.plan.Entries)+len(m.plan.Manual) > 0 {
+				st := engine.NewStore(m.dir, m.plan.Remove, m.selectedIDs())
+				if err := st.Save(); err != nil {
+					m.note = "Could not save the run: " + err.Error()
+					return m, nil
+				}
+				m.start(st)
+			}
+		case "q":
+			return m, tea.Quit
+		}
+	}
+	return m, nil
+}
+
+func (m *Model) selection() map[string]bool {
+	l := &m.pick
+	if m.from == installed {
+		l = &m.drop
+	}
+	s := map[string]bool{}
+	for id, on := range l.selected {
+		if it := m.cat.Get(id); on && it != nil && l.can(m, it) {
+			s[id] = true
+		}
+	}
+	return s
+}
+
+func (m *Model) selectedIDs() []string {
+	s := m.selection()
+	var out []string
+	for _, it := range m.cat.Items {
+		if s[it.ID] {
+			out = append(out, it.ID)
+		}
+	}
+	return out
+}
+
+func (m *Model) openReview() {
+	m.from, m.screen, m.scroll = m.screen, review, 0
+	if m.from == installed {
+		m.plan, m.planErr = plan.BuildRemoval(m.cat, m.selection()), nil
+	} else {
+		m.plan, m.planErr = plan.Build(m.cat, m.selection(), m.installedSet())
+	}
+}
+
+func (m *Model) start(st *engine.Store) {
+	m.eng = engine.New(m.plan, m.backend, st)
+	m.eng.Start()
+	m.snap = m.eng.Snapshot()
+	m.snap.Finished = false
+	m.screen, m.dialog = running, noDialog
+}
+
+func (m *Model) resume() {
+	st := engine.OpenStore(m.dir)
+	if st == nil {
+		return
+	}
+	sel := map[string]bool{}
+	for _, id := range st.Selected() {
+		sel[id] = true
+	}
+	m.from = install
+	if st.Remove() {
+		m.from = installed
+		m.plan, m.planErr = plan.BuildRemoval(m.cat, sel), nil
+	} else {
+		m.plan, m.planErr = plan.Build(m.cat, sel, m.installedSet())
+	}
+	if m.planErr != nil {
+		m.note = m.planErr.Error()
+		return
+	}
+	m.start(st)
+}
+
+func (m *Model) needsAdmin() int {
+	n := 0
+	if m.plan != nil && !m.plan.Remove && !m.backend.Elevated() {
+		for _, e := range m.plan.Entries {
+			if e.Item.Admin == "required" {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// --- home
+
+type choice struct{ id, title, hint string }
+
+func (m *Model) choices() []choice {
+	var c []choice
+	if st := engine.OpenStore(m.dir); st != nil && st.Left() > 0 {
+		what := "install"
+		if st.Remove() {
+			what = "removal"
+		}
+		c = append(c, choice{"resume", "Resume the last " + what, fmt.Sprintf("%d left, from %s", st.Left(), st.Created().Format("2 Jan 15:04"))})
+	}
+	hint := fmt.Sprintf("%d in the catalog, native ARM64 first", len(m.cat.Items))
+	c = append(c, choice{"install", "Install applications", hint})
+	hint = "Looking at this computer…"
+	if m.scanned && !m.scanning {
+		hint = fmt.Sprintf("%d found. See them and uninstall the ones you pick", len(m.inv))
+	}
+	c = append(c, choice{"installed", "Installed applications", hint})
+	if !m.backend.Elevated() {
+		c = append(c, choice{"admin", "Reopen as administrator", "Many installers need it, and Windows then asks only once"})
+	}
+	return append(c, choice{"scan", "Look again", "Check what is installed right now"}, choice{"quit", "Quit", ""})
+}
+
+func (m *Model) homeKey(k string) (tea.Model, tea.Cmd) {
+	c := m.choices()
+	m.menu = min(m.menu, len(c)-1)
+	switch k {
+	case "up", "k":
+		m.menu = (m.menu + len(c) - 1) % len(c)
+	case "down", "j", "tab":
+		m.menu = (m.menu + 1) % len(c)
+	case "q", "esc":
+		return m, tea.Quit
+	case "enter", " ":
+		switch c[m.menu].id {
+		case "resume":
+			if m.scanning {
+				m.note = "Still looking at what is installed. Try again in a moment."
+			} else {
+				m.resume()
+			}
+		case "install":
+			m.screen = install
+		case "installed":
+			m.screen = installed
+		case "admin":
+			if err := engine.RelaunchElevated(); err != nil {
+				m.note = "Windows did not open it as administrator."
+			} else {
+				return m, tea.Quit
+			}
+		case "scan":
+			return m, m.scan()
+		case "quit":
+			return m, tea.Quit
+		}
+	}
+	return m, nil
+}
+
+func (m *Model) facts() [][2]string {
+	yes := func(id, ok, no string) string {
+		if m.has(id) {
+			return sGreen.Render("● ") + sText.Render(strings.TrimSpace(ok+" "+m.inv[id]))
+		}
+		if !m.scanned {
+			return sDim.Render("○ checking")
+		}
+		return sWarn.Render("○ ") + sText.Render(no)
+	}
+	cpu := sGreen.Render("● ") + sText.Render("ARM64")
+	if runtime.GOARCH != "arm64" {
+		cpu = sWarn.Render("○ ") + sText.Render(runtime.GOARCH+", not the ARM64 build")
+	}
+	admin := sGreen.Render("● ") + sText.Render("Yes")
+	if !m.backend.Elevated() {
+		admin = sWarn.Render("○ ") + sText.Render("No")
+	}
+	free := engine.FreeSpace()
+	disk := sGreen.Render("● ")
+	if free < 100<<30 {
+		disk = sWarn.Render("○ ")
+	}
+	f := [][2]string{{"Processor", cpu}, {"Administrator", admin}, {"NVIDIA driver", yes("nvidia-driver", "", "Not found")},
+		{"Ubuntu (WSL 2)", yes("wsl", "Ready", "Not installed yet")}, {"Free space", disk + sText.Render(size(int64(free)))}}
+	if m.simulated {
+		return [][2]string{{"Mode", sWarn.Render("○ ") + sText.Render("Simulation. Nothing on this computer changes")}}
+	}
+	return f
+}
+
+func (m *Model) homeView(h int) []string {
+	out := []string{""}
+	facts := m.facts()
+	if h < 20 && len(facts) > 1 { // small window: two facts per line
+		for i := 0; i < len(facts); i += 2 {
+			s := "  " + sGray.Render(fit(facts[i][0], 15)) + fit(facts[i][1], 24)
+			if i+1 < len(facts) {
+				s += sGray.Render(fit(facts[i+1][0], 15)) + facts[i+1][1]
+			}
+			out = append(out, s)
+		}
+	} else {
+		for _, f := range facts {
+			out = append(out, "  "+sGray.Render(fit(f[0], 17))+f[1])
+		}
+	}
+	for i, p := range m.problems {
+		if i == 2 {
+			break
+		}
+		out = append(out, "  "+sWarn.Render("Could not check "+p))
+	}
+	out = append(out, "")
+	for i, c := range m.choices() {
+		if i == min(m.menu, len(m.choices())-1) {
+			out = append(out, "  "+sKey.Render("▌ ")+sBold.Render(fit(c.title, 27))+sText.Render(c.hint))
+		} else {
+			out = append(out, "    "+sText.Render(fit(c.title, 27))+sDim.Render(c.hint))
+		}
+	}
+	return out
+}
+
+// --- review
+
+func (m *Model) reviewLines() []string {
+	var out []string
+	add := func(s string) { out = append(out, s) }
+	block := func(style func(...string) string, s string) {
+		for _, l := range wrap(s, m.w-6) {
+			add("  " + style(l))
+		}
+	}
+	if m.planErr != nil {
+		block(sErr.Render, m.planErr.Error())
+		return out
+	}
+	p := m.plan
+	if p.Remove {
+		add("  " + sBold.Render(plural(len(p.Entries), "application", "applications")+" will be uninstalled"))
+		add("")
+		if d := plan.Dependents(m.cat, m.selection(), m.installedSet()); len(d) > 0 {
+			var n []string
+			for _, it := range d {
+				n = append(n, it.Name)
+			}
+			block(sWarn.Render, "These stay, but may stop working because they depend on what you remove: "+strings.Join(n, ", ")+".")
+			add("")
+		}
+		for i, e := range p.Entries {
+			add(fmt.Sprintf("  %s %s", sDim.Render(fmt.Sprintf("%3d", i+1)), sText.Render(e.Item.Name)))
+			for _, s := range e.Item.Remove {
+				if s.Type == "delete" {
+					add("      " + sErr.Render("Deletes "+strings.Join(s.Paths, ", ")+" and everything in it"))
+				}
+			}
+		}
+		return out
+	}
+	added := 0
+	for _, e := range p.Entries {
+		if e.Added {
+			added++
+		}
+	}
+	s := plural(len(p.Entries), "application", "applications") + " will be installed"
+	if added > 0 {
+		s += fmt.Sprintf(", %d of them because others need them", added)
+	}
+	add("  " + sBold.Render(s))
+	if n := m.needsAdmin(); n > 0 {
+		block(sWarn.Render, plural(n, "application needs", "applications need")+" administrator rights and will not install in this window. Press A to reopen as administrator and keep your selection.")
+	}
+	n := 0
+	for _, phase := range plan.Phases {
+		first := true
+		for _, e := range p.Entries {
+			if e.Item.Arch != phase {
+				continue
+			}
+			if first {
+				first = false
+				k := 0
+				for _, x := range p.Entries {
+					if x.Item.Arch == phase {
+						k++
+					}
+				}
+				title := map[catalog.Arch]string{catalog.Native: "First: native ARM64", catalog.Emulated: "Then: emulated", catalog.Unverified: "Last: not verified on ARM64"}[phase]
+				add("")
+				add("  " + fg(archColor(phase)).Bold(true).Render(title) + sDim.Render(fmt.Sprintf("  %d", k)))
+			}
+			n++
+			l := fmt.Sprintf("  %s %s", sDim.Render(fmt.Sprintf("%3d", n)), sText.Render(e.Item.Name))
+			if e.Item.Target == "wsl" {
+				l += sDim.Render("  Ubuntu")
+			}
+			if e.Added {
+				l += sInfo.Render("  needed by your selection")
+			}
+			add(l)
+		}
+	}
+	if len(p.Manual) > 0 {
+		add("")
+		add("  " + sInfo.Bold(true).Render("By hand, at the end") + sDim.Render(fmt.Sprintf("  %d", len(p.Manual))))
+		for _, it := range p.Manual {
+			_, hint := it.Page()
+			add("      " + sText.Render(it.Name) + "  " + sDim.Render(hint))
+		}
+	}
+	return out
+}
+
+// --- frame
+
+func (m *Model) View() string {
+	if m.w < 60 || m.h < 16 {
+		return "\n  Dots RTX v" + m.version + "\n\n  Please make this window larger (at least 60 x 16)."
+	}
+	var keys []key
+	sub, big := "", false
+	switch m.screen {
+	case home:
+		big = m.h >= 26 && m.w >= 74
+		sub = "Your apps on the RTX Spark ProArt P16"
+		keys = []key{{"↑↓", "move"}, {"Enter", "choose"}, {"q", "quit"}}
+	case install:
+		sub = fmt.Sprintf("Install   %d selected", m.pick.count(m))
+		keys = []key{{"Space", "select"}, {"Enter", "review"}, {"a", "all shown"}, {"n", "none"}, {"d", "recommended"}, {"f", "filter"}, {"/", "search"}, {"←→", "group"}, {"Tab", "installed"}, {"Esc", "home"}}
+	case installed:
+		sub = fmt.Sprintf("Installed   %d found, %d selected to uninstall", len(m.inv), m.drop.count(m))
+		keys = []key{{"Space", "select"}, {"Enter", "review"}, {"a", "all shown"}, {"n", "none"}, {"f", "filter"}, {"/", "search"}, {"←→", "group"}, {"Tab", "install"}, {"Esc", "home"}}
+	case review:
+		sub = "Review before installing"
+		do := "start installing"
+		if m.plan.Remove {
+			sub, do = "Review before uninstalling", "uninstall them"
+		}
+		keys = []key{{"Enter", do}, {"↑↓", "scroll"}, {"Esc", "change"}}
+		if m.needsAdmin() > 0 {
+			keys = append(keys, key{"A", "reopen as administrator"})
+		}
+	case running:
+		sub = m.runTitle()
+		keys = m.runKeys()
+	}
+	if m.simulated {
+		sub += "   (simulation)"
+	}
+	out := append([]string{""}, banner(m.version, sub, m.w, big)...)
+	out = append(out, sRule.Render(strings.Repeat("─", m.w)))
+	h := m.h - len(out) - 2
+	var body []string
+	switch m.screen {
+	case home:
+		body = m.homeView(h)
+	case install:
+		body = m.pick.view(m, m.w, h)
+	case installed:
+		body = m.drop.view(m, m.w, h)
+	case review:
+		lines := m.reviewLines()
+		m.scroll = max(0, min(m.scroll, len(lines)-h))
+		body = lines[m.scroll:]
+	case running:
+		body = m.runView(h)
+	}
+	for i := 0; i < h; i++ {
+		s := ""
+		if i < len(body) {
+			s = cut(body[i], m.w)
+		}
+		out = append(out, s)
+	}
+	if m.note != "" {
+		out = append(out, "  "+sWarn.Render(cut(m.note, m.w-4)))
+	} else {
+		out = append(out, sRule.Render(strings.Repeat("─", m.w)))
+	}
+	out = append(out, footer(m.w, keys...))
+	return strings.Join(out, "\n")
+}
