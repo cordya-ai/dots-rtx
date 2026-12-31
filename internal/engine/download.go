@@ -72,7 +72,7 @@ func download(j *Job, dir, link string, want sums) (string, error) {
 		if fails++; fails > 5 {
 			return "", fmt.Errorf("download failed: %w", err)
 		}
-		j.Logf("Connection problem, trying again: %v", err)
+		j.Warnf("Connection problem, trying again: %v", err)
 		if err := j.sleep(time.Duration(fails*fails) * time.Second); err != nil {
 			return "", err
 		}

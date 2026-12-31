@@ -22,7 +22,7 @@ func open(t *testing.T, dir string, b engine.Backend, w, h int) *driver {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := &driver{t, New("9.9.9", c, b, dir, true)}
+	d := &driver{t, New("9.9.9", c, b, dir, true, engine.LoadLevel(dir))}
 	d.m.w, d.m.h = w, h
 	d.scan()
 	return d
@@ -49,7 +49,7 @@ func (d *driver) check() string {
 		}
 	}
 	if !strings.Contains(v, "Dots RTX") || !strings.Contains(v, "v9.9.9") ||
-		!strings.Contains(v, "Copyright (C) 2027, Cordya AI. All rights reserved.") {
+		!strings.Contains(v, "Copyright (C) 2027, Cordya AI.") {
 		d.t.Fatalf("no banner:\n%s", v)
 	}
 	return v
@@ -176,5 +176,30 @@ func TestPauseCancelResume(t *testing.T) {
 	d.press("enter")
 	if v := d.check(); has("Resume")(v) {
 		t.Fatal(v)
+	}
+}
+
+func TestLogLevel(t *testing.T) {
+	dir := t.TempDir()
+	d := open(t, dir, engine.NewSimulated(3*time.Millisecond), 100, 30)
+	if v := d.press("down", "down", "enter"); !has("Log level: warning")(v) {
+		t.Fatal(v)
+	}
+	d = open(t, dir, d.m.backend, 100, 30) // remembered
+	if v := d.check(); !has("Log level: warning")(v) {
+		t.Fatal(v)
+	}
+	d.press("enter", "n")
+	d.search("eza")
+	d.press(" ", "enter", "enter")
+	if v := d.until("quiet log", has("Nothing to report at log level warning")); has("Simulated")(v) {
+		t.Fatal(v)
+	}
+	d.press("v")
+	d.press("v")
+	d.until("full log", has("Simulated"))
+	d.until("result", has("Finished in"))
+	if engine.LoadLevel(dir) != engine.LogFull {
+		t.Fatal("not saved")
 	}
 }

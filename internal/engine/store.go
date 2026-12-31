@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -110,33 +109,5 @@ func (s *Store) save() error {
 func (s *Store) Clear() {
 	if s.dir != "" {
 		os.Remove(filepath.Join(s.dir, "run.json"))
-	}
-}
-
-type logFile struct {
-	mu   sync.Mutex
-	f    *os.File
-	path string
-}
-
-func openLog(dir string) *logFile {
-	if dir == "" {
-		return &logFile{}
-	}
-	d := filepath.Join(dir, "logs")
-	os.MkdirAll(d, 0o755)
-	p := filepath.Join(d, "run-"+time.Now().Format("20060102-150405")+".log")
-	f, err := os.OpenFile(p, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return &logFile{}
-	}
-	return &logFile{f: f, path: p}
-}
-
-func (l *logFile) write(s string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.f != nil {
-		fmt.Fprintf(l.f, "%s %s\n", time.Now().Format("15:04:05"), s)
 	}
 }

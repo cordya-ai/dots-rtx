@@ -164,7 +164,7 @@ func (r *Real) winget(j *Job, s catalog.Step) error {
 		// A long pause can end the connection, so a frozen download gets
 		// another chance too.
 		if (tryAgainCode(c) || frozen) && try < 4 {
-			j.Logf("winget stopped with code 0x%08X, trying again", c)
+			j.Warnf("winget stopped with code 0x%08X, trying again", c)
 			j.Report(Preparing, -1)
 			if err := j.sleep(time.Duration(try) * retryWait); err != nil {
 				return err

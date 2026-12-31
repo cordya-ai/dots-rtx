@@ -12,6 +12,10 @@ import (
 )
 
 func (m *Model) runKey(k string) (tea.Model, tea.Cmd) {
+	if k == "v" && m.dialog == noDialog {
+		m.nextLevel()
+		return m, nil
+	}
 	s := m.snap
 	if s.Finished {
 		todo := m.todo()
@@ -123,6 +127,7 @@ func (m *Model) runTitle() string {
 
 func (m *Model) runKeys() []key {
 	s := m.snap
+	level := key{"v", "log level: " + m.level.String()}
 	switch {
 	case s.Finished:
 		k := []key{{"Enter", "home"}}
@@ -138,11 +143,11 @@ func (m *Model) runKeys() []key {
 	case s.AskContinue:
 		return []key{{"y", "go on with the emulated ones"}, {"c", "stop here"}}
 	case s.Canceling:
-		return []key{{"c", "force it to stop"}}
+		return []key{{"c", "force it to stop"}, level}
 	case s.Paused:
-		return []key{{"p", "resume"}, {"c", "cancel"}}
+		return []key{{"p", "resume"}, {"c", "cancel"}, level}
 	}
-	return []key{{"p", "pause"}, {"c", "cancel"}}
+	return []key{{"p", "pause"}, {"c", "cancel"}, level}
 }
 
 func finishedStatus(s engine.Status) bool { return s != engine.Pending && s != engine.Running }
@@ -251,6 +256,9 @@ func (m *Model) runView(h int) []string {
 		out = append(out, "  "+st.Render(icon)+" "+name.Render(fit(it.Item.Name, nw))+" "+archTag(it.Item.Arch)+"  "+st.Render(cut(text, m.w-nw-16)))
 	}
 	out = append(out, sRule.Render(strings.Repeat("─", m.w)))
+	if len(s.Log) == 0 && logs > 0 && m.level != engine.LogFull {
+		out = append(out, "  "+sDim.Render("Nothing to report at log level "+m.level.String()))
+	}
 	for _, l := range s.Log[max(0, len(s.Log)-logs):] {
 		out = append(out, "  "+sDim.Render(cut(strings.ReplaceAll(l, "\t", " "), m.w-4)))
 	}
