@@ -17,7 +17,7 @@ import (
 	"github.com/evandroreis-cordya/dots-rtx/internal/ui"
 )
 
-var version = "1.0.0"
+var version = "1.1.0"
 
 func main() {
 	if err := start(); err != nil {

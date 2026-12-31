@@ -519,15 +519,14 @@ func (m *Model) reviewLines() []string {
 // --- frame
 
 func (m *Model) View() string {
-	if m.w < 60 || m.h < 16 {
-		return "\n  Dots RTX v" + m.version + "\n\n  Please make this window larger (at least 60 x 16)."
+	if m.w < 60 || m.h < 18 {
+		return "\n  Dots RTX v" + m.version + "\n\n  Please make this window larger (at least 60 x 18)."
 	}
 	var keys []key
-	sub, big := "", false
+	sub := ""
 	switch m.screen {
 	case home:
-		big = m.h >= 26 && m.w >= 74
-		sub = "Your apps on the RTX Spark ProArt P16"
+		sub = "Your apps, native ARM64 first"
 		keys = []key{{"↑↓", "move"}, {"Enter", "choose"}, {"q", "quit"}}
 	case install:
 		sub = fmt.Sprintf("Install   %d selected", m.pick.count(m))
@@ -552,7 +551,7 @@ func (m *Model) View() string {
 	if m.simulated {
 		sub += "   (simulation)"
 	}
-	out := append([]string{""}, banner(m.version, sub, m.w, big)...)
+	out := append([]string{""}, banner(m.version, sub, m.w, m.h, m.screen == home)...)
 	out = append(out, sRule.Render(strings.Repeat("─", m.w)))
 	h := m.h - len(out) - 2
 	var body []string

@@ -48,7 +48,8 @@ func (d *driver) check() string {
 			d.t.Fatalf("screen %d: line of %d in a window of %d: %q", d.m.screen, ansi.StringWidth(l), d.m.w, l)
 		}
 	}
-	if !strings.Contains(v, "Dots RTX") || !strings.Contains(v, "v9.9.9") {
+	if !strings.Contains(v, "Dots RTX") || !strings.Contains(v, "v9.9.9") ||
+		!strings.Contains(v, "Copyright (C) 2027, Cordya AI. All rights reserved.") {
 		d.t.Fatalf("no banner:\n%s", v)
 	}
 	return v
@@ -100,7 +101,7 @@ func (d *driver) search(name string) {
 }
 
 func TestEveryScreenFits(t *testing.T) {
-	for _, z := range [][2]int{{60, 16}, {80, 24}, {120, 30}, {200, 60}} {
+	for _, z := range [][2]int{{60, 18}, {80, 24}, {80, 30}, {120, 30}, {200, 60}} {
 		d := open(t, t.TempDir(), engine.NewSimulated(time.Millisecond, "git", "wsl", "scoop", "vcpkg"), z[0], z[1])
 		d.press("down", "enter")
 		for range filters {

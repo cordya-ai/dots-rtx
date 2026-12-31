@@ -53,6 +53,28 @@ var bigLogo = []string{
 	`╚═════╝  ╚═════╝    ╚═╝   ╚══════╝    ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝`,
 }
 
+// Copyright is shown under the name on every screen.
+const Copyright = "Copyright (C) 2027, Cordya AI. All rights reserved."
+
+// hugeLogo is drawn from square dots, two columns wide and one line high.
+var hugeLogo = dots(
+	"1111. .111. 11111 .1111 . 1111. 11111 1...1",
+	"1...1 1...1 ..1.. 1.... . 1...1 ..1.. 1...1",
+	"1...1 1...1 ..1.. 1.... . 1...1 ..1.. .1.1.",
+	"1...1 1...1 ..1.. .111. . 1111. ..1.. ..1..",
+	"1...1 1...1 ..1.. ....1 . 1.1.. ..1.. .1.1.",
+	"1...1 1...1 ..1.. ....1 . 1..1. ..1.. 1...1",
+	"1111. .111. ..1.. 1111. . 1...1 ..1.. 1...1",
+)
+
+func dots(rows ...string) []string {
+	r := strings.NewReplacer("1", "██", ".", "  ", " ", "  ")
+	for i := range rows {
+		rows[i] = r.Replace(rows[i])
+	}
+	return rows
+}
+
 var smallLogo = []string{
 	`█▀▄ █▀█ ▀█▀ █▀   █▀█ ▀█▀ ▀▄▀`,
 	`█▄▀ █▄█  █  ▄█   █▀▄  █  █ █`,
@@ -75,18 +97,26 @@ func gradient(s string, n int) string {
 	return b.String()
 }
 
-func banner(version, right string, width int, big bool) []string {
-	pill := sPill.Render("v" + version)
-	if big {
-		var out []string
-		for _, l := range bigLogo {
-			out = append(out, "  "+gradient(l, ansi.StringWidth(l)))
+// banner picks the largest logo that leaves room for the screen below it.
+func banner(version, right string, w, h int, home bool) []string {
+	title := sBold.Render("Dots RTX") + " " + sPill.Render("v"+version)
+	legal := sGray.Render(Copyright)
+	logo := hugeLogo
+	if w < ansi.StringWidth(hugeLogo[0])+4 || h < 30 {
+		logo = bigLogo
+		if !home || w < 70 || h < 24 {
+			return []string{
+				cut("  "+gradient(smallLogo[0], 28)+"   "+title, w),
+				cut("  "+gradient(smallLogo[1], 28)+"   "+sGray.Render(right), w),
+				cut("  "+legal, w),
+			}
 		}
-		return append(out, "  "+sBold.Render("Dots RTX")+" "+pill+"  "+sGray.Render("Your apps on the RTX Spark ProArt P16, native ARM64 first"))
 	}
-	a := "  " + gradient(smallLogo[0], 28) + "   " + sBold.Render("Dots RTX") + " " + pill
-	b := "  " + gradient(smallLogo[1], 28) + "   " + sGray.Render(right)
-	return []string{cut(a, width), cut(b, width)}
+	var out []string
+	for _, l := range logo {
+		out = append(out, "  "+gradient(l, ansi.StringWidth(l)))
+	}
+	return append(out, cut("  "+title+"   "+sText.Render(right), w), "  "+legal)
 }
 
 // bar draws a progress bar. A negative fraction means unknown and shows a
