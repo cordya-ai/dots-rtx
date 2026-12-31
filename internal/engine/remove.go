@@ -150,7 +150,7 @@ func registryRemove(j *Job, match string) error {
 				break
 			}
 			if i == goneTries {
-				j.Logf("%s is still in the list of installed apps", e.name)
+				j.Warnf("%s is still in the list of installed apps", e.name)
 				break
 			}
 			if err := j.sleep(goneWait); err != nil {

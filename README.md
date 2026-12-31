@@ -112,6 +112,7 @@ Ubuntu, your Ubuntu account or the NVIDIA driver.
 | Lists | Space selects, Enter reviews, `a` selects all shown, `n` none, `d` recommended, `f` filters, `/` searches, Tab switches between Install and Installed |
 | While it runs | `p` pauses and resumes, `c` cancels, `c` again offers to force a stop |
 | At the end | `r` tries the rest again, `o` opens the page of an application you finish by hand, `l` opens the log |
+| During and after a run | `v` changes the log level |
 
 - **Pause:** a download stops where it is. An installer that is already
   changing Windows finishes first, then the run holds.
@@ -122,7 +123,24 @@ Options for the command line:
     dots-rtx.exe --simulate    try the interface; nothing is installed or removed
     dots-rtx.exe --plan        print what the recommended selection installs
     dots-rtx.exe --list        print the whole catalog
+    dots-rtx.exe --log-level errors    full, warning or errors, for this session
     dots-rtx.exe --version
+
+## Log level
+
+Choose **Log level** on the home screen and press Enter to change it, or press
+`v` during a run. Dots RTX remembers your choice.
+
+| Level | What it logs |
+| --- | --- |
+| `full` | All output, including everything the installers print. This is the default |
+| `warning` | Warnings and errors: retries, applications that need you or could not run, restarts, and failures |
+| `errors` | Failures only |
+
+At `warning` and `errors`, a failed application also logs the last lines it
+printed, because the reason is usually there. The level applies to the log file
+and to the log on the run screen. A change during a run affects the file from
+that moment on.
 
 ## If something goes wrong
 
@@ -135,7 +153,8 @@ Options for the command line:
 | "Docker Desktop is not running" | Open Docker Desktop once, accept its terms, then press `r` |
 | "Failed" | Press `r` to try again. Press `l` to read the log |
 
-Logs are in `%LOCALAPPDATA%\DotsRTX\logs`.
+Logs are in `%LOCALAPPDATA%\DotsRTX\logs`. For a problem you want to look into,
+set the [log level](#log-level) to `full` first.
 
 ## Safety
 

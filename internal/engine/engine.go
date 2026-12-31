@@ -5,7 +5,6 @@ package engine
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
@@ -77,7 +76,8 @@ type Snapshot struct {
 	Canceling   bool
 	AskContinue bool // native items wait for a restart; continue with emulated?
 	Finished    bool
-	Log         []string
+	Log         []string // what the log level lets through
+	LogLevel    Level
 	Started     time.Time
 	Ended       time.Time
 }
@@ -103,7 +103,9 @@ type Engine struct {
 	manual      []*catalog.Item
 	index       map[string]int
 	current     int
-	lines       []string
+	lines       []logLine
+	held        []string // routine output the log level leaves out
+	level       Level
 	ask, answer bool
 	finished    bool
 	started     time.Time
@@ -132,7 +134,9 @@ func (e *Engine) Start() {
 	e.mu.Lock()
 	e.finished, e.ask, e.answer = false, false, false
 	e.started, e.ended = time.Now(), time.Time{}
+	level := e.level
 	e.mu.Unlock()
+	e.log.write(LogFull, "Dots RTX log, level: "+level.String())
 	go e.run()
 }
 
@@ -179,22 +183,13 @@ func (e *Engine) Snapshot() Snapshot {
 	for _, it := range e.items {
 		s.Items = append(s.Items, *it)
 	}
-	s.Log = append(s.Log, e.lines...)
+	s.LogLevel = e.level
+	for _, l := range e.lines {
+		if l.level >= e.level {
+			s.Log = append(s.Log, l.text)
+		}
+	}
 	return s
-}
-
-func (e *Engine) logf(format string, a ...any) {
-	line := strings.TrimRight(fmt.Sprintf(format, a...), " \r\n")
-	if line == "" {
-		return
-	}
-	e.log.write(line)
-	e.mu.Lock()
-	e.lines = append(e.lines, line)
-	if len(e.lines) > 200 {
-		e.lines = e.lines[len(e.lines)-200:]
-	}
-	e.mu.Unlock()
 }
 
 func (e *Engine) finish(i int, st Status, detail string) {
@@ -205,12 +200,23 @@ func (e *Engine) finish(i int, st Status, detail string) {
 	id, name := it.Item.ID, it.Item.Name
 	e.mu.Unlock()
 	if err := e.store.Set(id, r); err != nil {
-		e.logf("Could not save progress: %v", err)
+		e.errorf("Could not save progress: %v", err)
 	}
+	text := fmt.Sprintf("%s: %s", name, st)
 	if detail != "" {
-		e.logf("%s: %s (%s)", name, st, detail)
-	} else {
-		e.logf("%s: %s", name, st)
+		text += " (" + detail + ")"
+	}
+	switch st {
+	case Failed:
+		e.errorf("%s", text)
+		e.explain()
+	case Blocked, NeedsYou, Restart:
+		e.warnf("%s", text)
+	default:
+		e.logf("%s", text)
+	}
+	if r.WantsReboot && st.OK() {
+		e.warnf("%s: restart Windows to finish", name)
 	}
 }
 
@@ -317,7 +323,7 @@ func (e *Engine) runItem(i int) (canceled bool) {
 	e.mu.Lock()
 	it := e.items[i]
 	it.Status, it.Started, it.Phase, it.Frac = Running, time.Now(), Preparing, -1
-	e.current = i
+	e.current, e.held = i, nil
 	item := it.Item
 	e.mu.Unlock()
 	steps := item.Steps
@@ -376,7 +382,8 @@ type Job struct {
 	lastBytes int64
 }
 
-func (j *Job) Logf(format string, a ...any) { j.e.logf("   "+format, a...) }
+func (j *Job) Logf(format string, a ...any)  { j.e.logf("   "+format, a...) }
+func (j *Job) Warnf(format string, a ...any) { j.e.warnf(j.Item.Name+": "+format, a...) }
 
 // Report sets the phase and, when known, how far along it is.
 func (j *Job) Report(p Phase, frac float64) {

@@ -17,7 +17,7 @@ import (
 	"github.com/evandroreis-cordya/dots-rtx/internal/ui"
 )
 
-var version = "1.1.0"
+var version = "1.2.0"
 
 func main() {
 	if err := start(); err != nil {
@@ -31,11 +31,19 @@ func start() error {
 	list := flag.Bool("list", false, "print the catalog")
 	showPlan := flag.Bool("plan", false, "print what the recommended selection installs, in order")
 	simulate := flag.Bool("simulate", false, "try the interface; nothing is installed or removed")
+	logLevel := flag.String("log-level", "", "full, warning or errors, for this session; without it the app uses the level you chose last")
 	flag.Parse()
 
 	if *showVersion {
 		fmt.Println("Dots RTX", version)
 		return nil
+	}
+	var level engine.Level
+	if *logLevel != "" {
+		var err error
+		if level, err = engine.ParseLevel(*logLevel); err != nil {
+			return err
+		}
 	}
 	c, err := catalog.Load()
 	if err != nil {
@@ -79,6 +87,9 @@ func start() error {
 		}
 		b = engine.NewReal(dir)
 	}
-	_, err = tea.NewProgram(ui.New(version, c, b, dir, *simulate), tea.WithAltScreen()).Run()
+	if *logLevel == "" {
+		level = engine.LoadLevel(dir)
+	}
+	_, err = tea.NewProgram(ui.New(version, c, b, dir, *simulate, level), tea.WithAltScreen()).Run()
 	return err
 }

@@ -30,6 +30,7 @@ type Model struct {
 	backend   engine.Backend
 	dir       string
 	simulated bool
+	level     engine.Level
 
 	w, h     int
 	tick     int
@@ -72,8 +73,8 @@ type (
 	}
 )
 
-func New(version string, c *catalog.Catalog, b engine.Backend, dir string, simulated bool) *Model {
-	m := &Model{version: version, cat: c, backend: b, dir: dir, simulated: simulated, inv: map[string]string{}, w: 100, h: 30}
+func New(version string, c *catalog.Catalog, b engine.Backend, dir string, simulated bool, level engine.Level) *Model {
+	m := &Model{version: version, cat: c, backend: b, dir: dir, simulated: simulated, level: level, inv: map[string]string{}, w: 100, h: 30}
 	m.pick.selected, m.drop.selected = map[string]bool{}, map[string]bool{}
 	m.drop.remove = true
 	for _, it := range c.Items {
@@ -257,6 +258,7 @@ func (m *Model) openReview() {
 
 func (m *Model) start(st *engine.Store) {
 	m.eng = engine.New(m.plan, m.backend, st)
+	m.eng.SetLogLevel(m.level)
 	m.eng.Start()
 	m.snap = m.eng.Snapshot()
 	m.snap.Finished = false
@@ -302,6 +304,26 @@ func (m *Model) needsAdmin() int {
 
 type choice struct{ id, title, hint string }
 
+var levelHint = map[engine.Level]string{
+	engine.LogFull:    "Logs all output. Enter changes it",
+	engine.LogWarning: "Logs warnings and errors. Enter changes it",
+	engine.LogErrors:  "Logs errors only. Enter changes it",
+}
+
+// nextLevel switches the log level and remembers it for the next start.
+func (m *Model) nextLevel() {
+	m.level = m.level.Next()
+	if m.eng != nil {
+		m.eng.SetLogLevel(m.level)
+		fin := m.snap.Finished
+		m.snap = m.eng.Snapshot()
+		m.snap.Finished = fin
+	}
+	if err := engine.SaveLevel(m.dir, m.level); err != nil {
+		m.note = "Could not save the log level: " + err.Error()
+	}
+}
+
 func (m *Model) choices() []choice {
 	var c []choice
 	if st := engine.OpenStore(m.dir); st != nil && st.Left() > 0 {
@@ -321,6 +343,7 @@ func (m *Model) choices() []choice {
 	if !m.backend.Elevated() {
 		c = append(c, choice{"admin", "Reopen as administrator", "Many installers need it, and Windows then asks only once"})
 	}
+	c = append(c, choice{"log", "Log level: " + m.level.String(), levelHint[m.level]})
 	return append(c, choice{"scan", "Look again", "Check what is installed right now"}, choice{"quit", "Quit", ""})
 }
 
@@ -352,6 +375,8 @@ func (m *Model) homeKey(k string) (tea.Model, tea.Cmd) {
 			} else {
 				return m, tea.Quit
 			}
+		case "log":
+			m.nextLevel()
 		case "scan":
 			return m, m.scan()
 		case "quit":
