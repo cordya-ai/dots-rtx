@@ -1,0 +1,84 @@
+// Dots RTX installs and uninstalls applications on an RTX Spark ProArt P16,
+// in Windows and in Ubuntu under WSL 2, native ARM64 first.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"runtime"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/evandroreis-cordya/dots-rtx/internal/catalog"
+	"github.com/evandroreis-cordya/dots-rtx/internal/engine"
+	"github.com/evandroreis-cordya/dots-rtx/internal/plan"
+	"github.com/evandroreis-cordya/dots-rtx/internal/ui"
+)
+
+var version = "1.0.0"
+
+func main() {
+	if err := start(); err != nil {
+		fmt.Fprintln(os.Stderr, "dots-rtx:", err)
+		os.Exit(1)
+	}
+}
+
+func start() error {
+	showVersion := flag.Bool("version", false, "print the version")
+	list := flag.Bool("list", false, "print the catalog")
+	showPlan := flag.Bool("plan", false, "print what the recommended selection installs, in order")
+	simulate := flag.Bool("simulate", false, "try the interface; nothing is installed or removed")
+	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("Dots RTX", version)
+		return nil
+	}
+	c, err := catalog.Load()
+	if err != nil {
+		return err
+	}
+	if *list {
+		for _, it := range c.Items {
+			fmt.Printf("%-10s  %-7s  %-34s  %s\n", it.Arch, it.Target, it.ID, it.Name)
+		}
+		return nil
+	}
+	if *showPlan {
+		sel := map[string]bool{}
+		for _, it := range c.Items {
+			sel[it.ID] = it.Default
+		}
+		p, err := plan.Build(c, sel, nil)
+		if err != nil {
+			return err
+		}
+		for i, e := range p.Entries {
+			fmt.Printf("%3d  %-10s  %-7s  %s\n", i+1, e.Item.Arch, e.Item.Target, e.Item.Name)
+		}
+		for _, it := range p.Manual {
+			fmt.Printf("     by hand              %s\n", it.Name)
+		}
+		return nil
+	}
+
+	var b engine.Backend
+	dir := engine.DataDir()
+	if *simulate {
+		if dir, err = os.MkdirTemp("", "dots-rtx-simulation"); err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		b = engine.NewSimulated(40*time.Millisecond, "nvidia-driver", "git", "powershell", "wsl", "wsl-user", "wsl-base", "vscode", "rustup", "procs", "vs-buildtools", "llama-cpp", "steam")
+	} else {
+		if runtime.GOOS != "windows" {
+			return fmt.Errorf("it installs applications on Windows only. Use --simulate to try the interface here")
+		}
+		b = engine.NewReal(dir)
+	}
+	_, err = tea.NewProgram(ui.New(version, c, b, dir, *simulate), tea.WithAltScreen()).Run()
+	return err
+}
