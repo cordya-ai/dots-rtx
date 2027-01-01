@@ -214,13 +214,22 @@ func (r *Real) Scan(c *catalog.Catalog) (map[string]string, []string) {
 	return found, problems
 }
 
+func pathFound(patterns []string) bool {
+	for _, p := range patterns {
+		if m, _ := filepath.Glob(expand(p)); len(m) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func scanWindows(items []*catalog.Item, add func(id, version string)) {
 	entries := uninstallList()
 	for _, it := range items {
 		for _, v := range it.Detect.Values {
 			switch it.Detect.Type {
 			case "path":
-				if m, _ := filepath.Glob(expand(v)); len(m) > 0 {
+				if pathFound([]string{v}) {
 					add(it.ID, "")
 				}
 			case "command":

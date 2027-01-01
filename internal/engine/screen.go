@@ -204,6 +204,7 @@ var (
 	reBytes   = regexp.MustCompile(`([\d.,]+) ?(B|KB|MB|GB)\s*/\s*([\d.,]+) ?(B|KB|MB|GB)`)
 	rePercent = regexp.MustCompile(`(?:^|\s)(\d{1,3}) ?%`)
 	reURL     = regexp.MustCompile(`https?://\S+$`)
+	reLogPath = regexp.MustCompile(`(?:[A-Za-z]:\\|/)\S.*\.log$`)
 	reSpinner = regexp.MustCompile(`^[-\\|/ ]*$`)
 )
 
@@ -219,6 +220,7 @@ type wingetReader struct {
 	j     *Job
 	scr   *screen
 	phase Phase
+	log   string // where winget says the installer's own log is
 }
 
 func newWingetReader(j *Job) *wingetReader {
@@ -236,6 +238,9 @@ func (r *wingetReader) line(t string) {
 		return
 	}
 	r.j.Logf("%s", t)
+	if m := reLogPath.FindString(t); m != "" {
+		r.log = m
+	}
 	if reURL.MatchString(t) {
 		r.phase = Downloading
 		r.j.Report(Downloading, -1)

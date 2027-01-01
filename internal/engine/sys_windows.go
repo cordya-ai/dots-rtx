@@ -212,6 +212,7 @@ func refreshPath() {
 	add(originalPath)
 	home, local, roaming := os.Getenv("USERPROFILE"), os.Getenv("LOCALAPPDATA"), os.Getenv("APPDATA")
 	for _, p := range []string{home + `\.cargo\bin`, home + `\.local\bin`, home + `\go\bin`, home + `\scoop\shims`,
+		os.Getenv("ProgramFiles") + `\LLVM\bin`, // its installer leaves PATH alone
 		local + `\Microsoft\WinGet\Links`, local + `\Microsoft\WindowsApps`, roaming + `\npm`} {
 		add(p)
 	}

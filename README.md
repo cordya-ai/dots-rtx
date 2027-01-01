@@ -7,9 +7,9 @@ applications go first, then emulated ones, then those nobody has verified.
 
 Copyright (C) 2027, Cordya AI. Released under the [MIT License](LICENSE).
 
-> **Not yet tried on a real P16.** The tests use stand-ins for the Windows
-> tools. Run the simulation first, then install two or three small
-> applications before a long list.
+> **Early version.** Version 1.2 ran on a real RTX Spark computer, and ten
+> applications failed. Version 1.2.1 answers each of them but has not run there
+> yet. Install two or three small applications before a long list.
 
 **Contents:** [Install Dots RTX](#install-dots-rtx) ·
 [Install your applications](#install-your-applications) ·
@@ -151,6 +151,8 @@ that moment on.
 | "winget is missing" | Install **App Installer** from the Microsoft Store |
 | "Waits for a restart" | Restart Windows, then choose **Resume the last install** |
 | "Docker Desktop is not running" | Open Docker Desktop once, accept its terms, then press `r` |
+| "The download does not match the checksum" | The maker changed the file after winget recorded it, so it was not run. Retry in a few days |
+| "Visual Studio has no ARM64 C++ compiler" | Open **Visual Studio Installer**, choose **Modify**, and add the MSVC ARM64 build tools |
 | "Failed" | Press `r` to try again. Press `l` to read the log |
 
 Logs are in `%LOCALAPPDATA%\DotsRTX\logs`. For a problem you want to look into,
@@ -173,8 +175,8 @@ set the [log level](#log-level) to `full` first.
 
 | Status | Meaning | Entries |
 | --- | --- | ---: |
-| ✅ Native ARM64 | Built for ARM64. Runs at full speed. Installed first | 211 |
-| 🟡 Emulated | Built for Intel or AMD. Windows translates it, so it can be slower. Installed second | 77 |
+| ✅ Native ARM64 | Built for ARM64. Runs at full speed. Installed first | 212 |
+| 🟡 Emulated | Built for Intel or AMD. Windows translates it, so it can be slower. Installed second | 76 |
 | ⚪ Not verified | Nobody has confirmed how it runs on ARM64. Installed last | 27 |
 
 **Recommended** means selected at first. **By hand** means Dots RTX opens the
@@ -375,9 +377,9 @@ page and you finish it.
 | AirPort Utility for Windows | ⚪ Not verified | Windows |  |  |
 | Power Automate | 🟡 Emulated | Windows | Yes |  |
 | Thorium Reader | ✅ Native ARM64 | Windows | Yes |  |
-| calibre | 🟡 Emulated | Windows |  |  |
+| calibre | ✅ Native ARM64 | Windows |  |  |
 | GoldenDict-ng | 🟡 Emulated | Windows | Yes |  |
-| Microsoft Whiteboard | ⚪ Not verified | Windows |  |  |
+| Microsoft Whiteboard | ⚪ Not verified | Windows |  | Yes |
 | GeoGebra Classic | 🟡 Emulated | Windows | Yes |  |
 | Apple Music | ⚪ Not verified | Windows |  |  |
 | iCloud for Windows | ⚪ Not verified | Windows |  |  |

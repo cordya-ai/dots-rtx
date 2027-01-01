@@ -1,5 +1,5 @@
 {
- "version": "2026-12-31",
+ "version": "2027-01-01",
  "groups": [
   "System and developer tools",
   "NVIDIA SDKs and profilers",
@@ -3386,7 +3386,8 @@
      "id": "SiberSystems.GoodSync",
      "source": "winget"
     }
-   ]
+   ],
+   "note": "Its maker replaces the download without a new address, so winget's checksum can lag behind. If the check fails, retry in a few days."
   },
   {
    "id": "syncthing",
@@ -5580,7 +5581,7 @@
    "arch": "native",
    "default": true,
    "vendor": "EDRLab",
-   "note": "Changed from calibre, which is x64 only in winget. DRM-protected Apple Books will not open.",
+   "note": "DRM-protected Apple Books will not open.",
    "covers": [
     "Books"
    ],
@@ -5613,10 +5614,10 @@
    "name": "calibre",
    "group": "Desktop apps",
    "target": "windows",
-   "arch": "emulated",
+   "arch": "native",
    "default": false,
    "vendor": "Kovid Goyal",
-   "note": "DRM-protected Apple Books will not open. The newer sheet uses Thorium Reader instead.",
+   "note": "Native since 9.21. The winget package is still x64 only, so this uses the maker's ARM64 installer. DRM-protected Apple Books will not open.",
    "covers": [
     "Books"
    ],
@@ -5625,23 +5626,25 @@
    ],
    "steps": [
     {
-     "type": "winget",
-     "id": "calibre.calibre"
+     "type": "github",
+     "url": "https://calibre-ebook.com/download_windows",
+     "repo": "kovidgoyal/calibre",
+     "match": "^calibre-arm64-[\\d.]+\\.msi$"
     }
    ],
    "detect": {
-    "type": "winget",
+    "type": "registry",
     "values": [
-     "calibre.calibre"
+     "(?i)^calibre (64bit|ARM64)$"
     ]
    },
    "remove": [
     {
-     "type": "winget-remove",
-     "id": "calibre.calibre",
-     "source": "winget"
+     "type": "registry-remove",
+     "match": "(?i)^calibre (64bit|ARM64)$"
     }
-   ]
+   ],
+   "admin": "required"
   },
   {
    "id": "goldendict-ng",
@@ -5687,7 +5690,7 @@
    "arch": "unverified",
    "default": false,
    "vendor": "Microsoft",
-   "note": "Microsoft Store app; ARM64 support not confirmed.",
+   "note": "Microsoft retired this app on October 16, 2026. Use Whiteboard on the web or in Teams.",
    "covers": [
     "Freeform"
    ],
@@ -5697,9 +5700,9 @@
    ],
    "steps": [
     {
-     "type": "winget",
-     "id": "9MSPC6MP8FM4",
-     "source": "msstore"
+     "type": "page",
+     "url": "https://support.microsoft.com/en-us/whiteboard/retirement-standalone-microsoft-whiteboard-apps",
+     "hint": "Microsoft retired this app on October 16, 2026. Use Whiteboard on the web or in Teams"
     }
    ],
    "detect": {
@@ -5884,9 +5887,9 @@
     }
    ],
    "detect": {
-    "type": "winget",
+    "type": "path",
     "values": [
-     "Microsoft.Copilot"
+     "%ProgramFiles(x86)%\\Microsoft\\Copilot\\Application\\*\\Installer\\copilot_setup.exe"
     ]
    },
    "remove": [
@@ -5894,6 +5897,10 @@
      "type": "winget-remove",
      "id": "Microsoft.Copilot",
      "source": "winget"
+    },
+    {
+     "type": "registry-remove",
+     "match": "(?i)^(Microsoft )?Copilot$"
     }
    ]
   },
@@ -6470,7 +6477,7 @@
    "steps": [
     {
      "type": "ps",
-     "script": "C:\\vcpkg\\vcpkg.exe install boost:arm64-windows"
+     "script": "# vcpkg takes the newest MSVC folder, even one that holds no compiler. Find a\n# complete one and name it in a triplet of our own.\n$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vswhere.exe'\n$best = @(& $vswhere -products '*' -property installationPath) | ForEach-Object {\n  $root = $_\n  Get-ChildItem (Join-Path $root 'VC\\Tools\\MSVC') -Directory -ErrorAction SilentlyContinue | Where-Object {\n    $_.Name -match '^14\\.[\\d.]+$' -and (Test-Path (Join-Path $_.FullName 'bin\\Hostarm64\\arm64\\cl.exe')) -and (Test-Path (Join-Path $_.FullName 'lib\\arm64\\msvcrt.lib'))\n  } | ForEach-Object { [pscustomobject]@{ Root = $root; Name = $_.Name; Version = [version]$_.Name } }\n} | Sort-Object Version -Descending | Select-Object -First 1\nif (!$best) {\n  Write-Output 'error: Visual Studio has no ARM64 C++ compiler. Open Visual Studio Installer, choose Modify, and add the MSVC ARM64 build tools'\n  exit 1\n}\nWrite-Output \"Using MSVC $($best.Name) from $($best.Root)\"\n$triplets = 'C:\\vcpkg\\dots-rtx-triplets'\nNew-Item -ItemType Directory -Force $triplets | Out-Null\nSet-Content -Encoding Ascii (Join-Path $triplets 'arm64-windows.cmake') @(\n  'set(VCPKG_TARGET_ARCHITECTURE arm64)'\n  'set(VCPKG_CRT_LINKAGE dynamic)'\n  'set(VCPKG_LIBRARY_LINKAGE dynamic)'\n  \"set(VCPKG_VISUAL_STUDIO_PATH `\"$($best.Root.Replace('\\', '\\\\'))`\")\"\n  \"set(VCPKG_PLATFORM_TOOLSET_VERSION $($best.Name))\"\n)\n$start = Get-Date\n& C:\\vcpkg\\vcpkg.exe install boost:arm64-windows \"--overlay-triplets=$triplets\"\nif ($LASTEXITCODE) {\n  $code = $LASTEXITCODE\n  $log = 'C:\\vcpkg\\buildtrees\\detect_compiler\\config-arm64-windows-out.log'\n  if ((Test-Path $log) -and (Get-Item $log).LastWriteTime -ge $start) { Get-Content $log -Tail 12 }\n  exit $code\n}"
     }
    ],
    "detect": {
@@ -7094,7 +7101,7 @@
    "steps": [
     {
      "type": "ps",
-     "script": "go install github.com/hyperledger/firefly-cli/ff@latest"
+     "script": "go install github.com/hyperledger-firefly/cli/ff@latest"
     }
    ],
    "detect": {
@@ -7427,9 +7434,11 @@
    "arch": "unverified",
    "default": false,
    "vendor": "Google",
-   "note": "It downloads a compiled program, and an ARM64 Windows build is not confirmed.",
+   "note": "Its npm package has no Windows ARM64 program, so this builds one from source. Needs Rust, the Visual Studio ARM64 build tools and Clang. Nobody has confirmed how it runs.",
    "needs": [
-    "nodejs"
+    "rustup",
+    "vs-buildtools",
+    "llvm"
    ],
    "sources": [
     "equivalents-sheet",
@@ -7438,19 +7447,19 @@
    "steps": [
     {
      "type": "ps",
-     "script": "npm install -g @googleworkspace/cli"
+     "script": "cargo install google-workspace-cli --locked"
     }
    ],
    "detect": {
-    "type": "npm",
+    "type": "cargo",
     "values": [
-     "@googleworkspace/cli"
+     "google-workspace-cli"
     ]
    },
    "remove": [
     {
      "type": "ps",
-     "script": "npm uninstall -g @googleworkspace/cli"
+     "script": "cargo uninstall google-workspace-cli"
     }
    ]
   },
@@ -8309,10 +8318,11 @@
    "arch": "native",
    "default": true,
    "vendor": "dyc3",
-   "note": "Builds a native version from source. Needs Rust and the Visual Studio ARM64 build tools.",
+   "note": "Builds a native version from source. Needs Rust, the Visual Studio ARM64 build tools and Clang.",
    "needs": [
     "rustup",
-    "vs-buildtools"
+    "vs-buildtools",
+    "llvm"
    ],
    "sources": [
     "equivalents-sheet"
@@ -8570,7 +8580,7 @@
    "steps": [
     {
      "type": "ps",
-     "script": "C:\\vcpkg\\vcpkg.exe install zlib:arm64-windows"
+     "script": "# vcpkg takes the newest MSVC folder, even one that holds no compiler. Find a\n# complete one and name it in a triplet of our own.\n$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vswhere.exe'\n$best = @(& $vswhere -products '*' -property installationPath) | ForEach-Object {\n  $root = $_\n  Get-ChildItem (Join-Path $root 'VC\\Tools\\MSVC') -Directory -ErrorAction SilentlyContinue | Where-Object {\n    $_.Name -match '^14\\.[\\d.]+$' -and (Test-Path (Join-Path $_.FullName 'bin\\Hostarm64\\arm64\\cl.exe')) -and (Test-Path (Join-Path $_.FullName 'lib\\arm64\\msvcrt.lib'))\n  } | ForEach-Object { [pscustomobject]@{ Root = $root; Name = $_.Name; Version = [version]$_.Name } }\n} | Sort-Object Version -Descending | Select-Object -First 1\nif (!$best) {\n  Write-Output 'error: Visual Studio has no ARM64 C++ compiler. Open Visual Studio Installer, choose Modify, and add the MSVC ARM64 build tools'\n  exit 1\n}\nWrite-Output \"Using MSVC $($best.Name) from $($best.Root)\"\n$triplets = 'C:\\vcpkg\\dots-rtx-triplets'\nNew-Item -ItemType Directory -Force $triplets | Out-Null\nSet-Content -Encoding Ascii (Join-Path $triplets 'arm64-windows.cmake') @(\n  'set(VCPKG_TARGET_ARCHITECTURE arm64)'\n  'set(VCPKG_CRT_LINKAGE dynamic)'\n  'set(VCPKG_LIBRARY_LINKAGE dynamic)'\n  \"set(VCPKG_VISUAL_STUDIO_PATH `\"$($best.Root.Replace('\\', '\\\\'))`\")\"\n  \"set(VCPKG_PLATFORM_TOOLSET_VERSION $($best.Name))\"\n)\n$start = Get-Date\n& C:\\vcpkg\\vcpkg.exe install zlib:arm64-windows \"--overlay-triplets=$triplets\"\nif ($LASTEXITCODE) {\n  $code = $LASTEXITCODE\n  $log = 'C:\\vcpkg\\buildtrees\\detect_compiler\\config-arm64-windows-out.log'\n  if ((Test-Path $log) -and (Get-Item $log).LastWriteTime -ge $start) { Get-Content $log -Tail 12 }\n  exit $code\n}"
     }
    ],
    "detect": {
@@ -9638,7 +9648,7 @@
    "steps": [
     {
      "type": "wsl",
-     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\nuv tool install langflow",
+     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\nuv tool install langflow-base --with langflow --python 3.12",
      "root": false
     }
    ],
@@ -9651,7 +9661,7 @@
    "remove": [
     {
      "type": "wsl",
-     "script": "~/.local/bin/uv tool uninstall langflow"
+     "script": "~/.local/bin/uv tool uninstall langflow-base"
     }
    ]
   },

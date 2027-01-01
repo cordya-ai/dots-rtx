@@ -93,7 +93,7 @@ var wingetCodes = map[uint32]error{
 	0x8A15010D: &stop{Already, ""},
 	0x8A15010E: &stop{Already, ""},
 	0x8A150010: errors.New("winget has no installer for this computer"),
-	0x8A150011: errors.New("the download does not match its published checksum, so winget did not run it"),
+	0x8A150011: errors.New("the download does not match the checksum winget has on file, so it was not run. This clears when winget is updated. Retry in a few days"),
 	0x8A150014: errors.New("winget no longer lists this package"),
 	0x8A150019: &stop{Blocked, "Needs administrator rights. Reopen this app as administrator"},
 	0x8A150056: &stop{Blocked, "Its installer refuses administrator mode. Reopen this app normally, then retry"},
@@ -146,6 +146,12 @@ func wingetArgs(s catalog.Step) []string {
 var retryWait = 10 * time.Second
 
 func (r *Real) winget(j *Job, s catalog.Step) error {
+	// winget cannot see every copy of an application, and some installers fail
+	// when a newer one is there.
+	if d := j.Item.Detect; d != nil && d.Type == "path" && pathFound(d.Values) {
+		j.Logf("It is already on this computer")
+		return &stop{Already, ""}
+	}
 	for try := 1; ; try++ {
 		rd := newWingetReader(j)
 		code, frozen, err := run(j, command{name: "winget", args: wingetArgs(s), pty: true, pause: suspendDL,
@@ -174,6 +180,9 @@ func (r *Real) winget(j *Job, s catalog.Step) error {
 		if e := wingetCodes[c]; e != nil {
 			return e
 		}
+		if why := installerReason(rd.log); why != "" {
+			return fmt.Errorf("its installer stopped: %s", why)
+		}
 		return fmt.Errorf("winget stopped with code 0x%08X", c)
 	}
 }
@@ -189,9 +198,11 @@ func explainStart(what string, err error) error {
 
 func (r *Real) runInstaller(j *Job, file string, args []string) error {
 	j.Report(Installing, -1)
-	name := file
+	name, log := file, ""
 	if strings.EqualFold(filepath.Ext(file), ".msi") {
-		name, args = "msiexec.exe", append([]string{"/i", file, "/qn", "/norestart"}, args...)
+		log = file + ".log"
+		defer os.Remove(log)
+		name, args = "msiexec.exe", append([]string{"/i", file, "/qn", "/norestart", "/l*", log}, args...)
 	}
 	code, _, err := run(j, command{name: name, args: args, line: func(t string) { j.Logf("%s", t) }})
 	if err != nil {
@@ -200,6 +211,9 @@ func (r *Real) runInstaller(j *Job, file string, args []string) error {
 	if rebootCode(uint32(code)) {
 		j.WantReboot()
 	} else if code != 0 {
+		if why := installerReason(log); why != "" {
+			return fmt.Errorf("its installer stopped: %s", why)
+		}
 		return fmt.Errorf("the installer stopped with code %d", code)
 	}
 	os.Remove(file)
@@ -290,10 +304,10 @@ func (r *Real) powershell(j *Job, s catalog.Step) error {
 		return err
 	}
 	j.Report(Installing, -1)
-	last := ""
+	var said reason
 	code, _, err := run(j, command{name: "powershell.exe",
 		args: []string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", f.Name()},
-		line: func(t string) { last = t; j.Logf("%s", t) }})
+		line: func(t string) { said.add(t); j.Logf("%s", t) }})
 	if err != nil {
 		return explainStart("PowerShell", err)
 	}
@@ -302,7 +316,7 @@ func (r *Real) powershell(j *Job, s catalog.Step) error {
 		return nil
 	}
 	if code != 0 {
-		return fmt.Errorf("stopped with code %d: %s", code, last)
+		return fmt.Errorf("stopped with code %d: %s", code, said)
 	}
 	return nil
 }
@@ -440,7 +454,7 @@ func (r *Real) wsl(j *Job, s catalog.Step) error {
 	shell := fmt.Sprintf("rm -f %s; f=$(mktemp) && echo %s | base64 -d > $f && setsid --wait bash -l $f < /dev/null; c=$?; rm -f $f; exit $c",
 		pid, base64.StdEncoding.EncodeToString([]byte(script)))
 	base := []string{"-d", r.distro, "-u", user, "--exec", "bash", "-c"}
-	last := ""
+	var said reason
 	j.Report(Installing, -1)
 	// A file left by another user could not be replaced.
 	output("wsl.exe", "-d", r.distro, "-u", "root", "--exec", "rm", "-f", pid)
@@ -452,7 +466,7 @@ func (r *Real) wsl(j *Job, s catalog.Step) error {
 				j.Report(Installing, pct/100)
 				return
 			}
-			last = t
+			said.add(t)
 			j.Logf("%s", t)
 		},
 		kill: func() {
@@ -462,7 +476,7 @@ func (r *Real) wsl(j *Job, s catalog.Step) error {
 		return explainStart("WSL", err)
 	}
 	if code != 0 {
-		return fmt.Errorf("stopped with code %d: %s", code, last)
+		return fmt.Errorf("stopped with code %d: %s", code, said)
 	}
 	return nil
 }
