@@ -55,7 +55,7 @@ exec "$@"`,
 		detect("wsl", "distro", "Ubuntu"), detect("tmux", "apt", "tmux"), detect("half", "apt", "one", "two"),
 		detect("sh", "wsl", "command -v bash"), detect("nosh", "wsl", "command -v nosuch"), detect("wv", "wsl", "echo uv 0.9"),
 	}}
-	got, problems := (&Real{}).Scan(c)
+	got, problems := (&Real{}).Scan(c, nil)
 	want := map[string]string{"git": "2.55", "wa": "", "codex": "1.2.3", "ruff": "0.9.1", "eza": "0.21.0", "fl": "2.230.0",
 		"ssh": "0.120.0", "dir": "", "cuda": "13.5", "game": "", "cmd": "", "wsl": "", "tmux": "3.5a-1", "sh": "", "wv": "0.9"}
 	if !reflect.DeepEqual(got, want) {

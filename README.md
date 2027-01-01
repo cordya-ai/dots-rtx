@@ -5,15 +5,18 @@ Dots RTX is a terminal app that installs and uninstalls applications on an RTX
 Spark ProArt P16, in Windows 11 on Arm and in Ubuntu under WSL 2. Native ARM64
 applications go first, then emulated ones, then those nobody has verified.
 
-Copyright (C) 2027, Cordya AI. Released under the [MIT License](LICENSE).
+Copyright (C) 2027, Cordya AI. https://cordya.ai. Released under the
+[MIT License](LICENSE).
 
 > **Early version.** Version 1.2 ran on a real RTX Spark computer, and ten
-> applications failed. Version 1.2.1 answers each of them but has not run there
-> yet. Install two or three small applications before a long list.
+> applications failed. Version 1.2.1 answers each of them, and 1.3 adds an
+> editable list of applications. Neither has run there yet. Install two or
+> three small applications before a long list.
 
 **Contents:** [Install Dots RTX](#install-dots-rtx) ·
 [Install your applications](#install-your-applications) ·
 [Uninstall applications](#uninstall-applications) ·
+[Change the list of applications](#change-the-list-of-applications) ·
 [Keys](#keys) · [If something goes wrong](#if-something-goes-wrong) ·
 [Safety](#safety) · [All applications](#all-applications) ·
 [Build it yourself](#build-it-yourself)
@@ -68,7 +71,7 @@ Dots RTX is one file. There is no setup program.
    & "$HOME\DotsRTX\dots-rtx.exe"
    ```
 
-   A window of at least 96 columns by 30 lines shows the full layout.
+   A window of at least 90 columns by 32 lines shows the full layout.
 
 To update, download the new file over the old one. To remove Dots RTX, delete
 the `DotsRTX` folder and `%LOCALAPPDATA%\DotsRTX`, which holds its logs.
@@ -105,6 +108,40 @@ The applications it installed stay.
 Only applications from the list below appear here. Dots RTX does not remove
 Ubuntu, your Ubuntu account or the NVIDIA driver.
 
+## Change the list of applications
+
+The applications and their install commands are in a file, `apps.json`, in
+`%LOCALAPPDATA%\DotsRTX`. Dots RTX writes it the first time it starts, from the
+list built into it, and reads it at every start. You can add, change or remove
+applications without a new version of Dots RTX.
+
+1. Choose **Edit the application list** on the home screen.
+2. Press `a` to add an application, Enter to change the one under the cursor,
+   or `d` to remove it. `/` searches.
+3. In an application, move between the settings with ↑↓ and change a choice
+   with ←→. **Install steps** and **Remove steps** open with Enter. Each step
+   has a kind (winget, download, GitHub release, PowerShell, Ubuntu shell,
+   Docker image, open a page and others) and the settings that kind needs.
+   Scripts open in a text area. Press Esc when you are done with it.
+4. Press Ctrl+S to save. Dots RTX checks the application before it writes the
+   file, and keeps the previous file as `apps.json.bak`.
+
+Before it uses the file, Dots RTX checks that it is readable JSON, that every
+application has a unique id, a group from the list of groups, a place to run
+(Windows or Ubuntu) and install steps with what they need, that every
+application it needs exists, and that there are no settings it does not know.
+If something is wrong, it shows:
+
+> Error in parsing the configuration file. Do you want to edit it or quit?
+
+**Edit** opens the editor with the problems at the top. `p` jumps to the next
+application with a problem. If the file is not readable JSON at all, the editor
+shows the line and offers to restore the built-in list. Your file is then kept
+as `apps.json.broken`.
+
+You can also edit `apps.json` in any text editor. **R** in the editor puts the
+built-in list back, for example after an update of Dots RTX brings a newer one.
+
 ## Keys
 
 | Where | Keys |
@@ -113,6 +150,8 @@ Ubuntu, your Ubuntu account or the NVIDIA driver.
 | While it runs | `p` pauses and resumes, `c` cancels, `c` again offers to force a stop |
 | At the end | `r` tries the rest again, `o` opens the page of an application you finish by hand, `l` opens the log |
 | During and after a run | `v` changes the log level |
+| Application list | Enter edits, `a` adds, `d` removes, `/` searches, `p` next problem, `R` restores the built-in list |
+| An application or a step | ↑↓ moves, ←→ changes a choice, Space switches yes or no, Enter opens steps and scripts, Ctrl+S saves, Esc cancels |
 
 - **Pause:** a download stops where it is. An installer that is already
   changing Windows finishes first, then the run holds.
@@ -120,10 +159,11 @@ Ubuntu, your Ubuntu account or the NVIDIA driver.
 
 Options for the command line:
 
-    dots-rtx.exe --simulate    try the interface; nothing is installed or removed
+    dots-rtx.exe --simulate    try the interface; nothing is installed or removed, and it edits a fresh copy of the list
     dots-rtx.exe --plan        print what the recommended selection installs
     dots-rtx.exe --list        print the whole catalog
     dots-rtx.exe --log-level errors    full, warning or errors, for this session
+    dots-rtx.exe --config D:\my-apps.json    use another list of applications
     dots-rtx.exe --version
 
 ## Log level
@@ -153,6 +193,7 @@ that moment on.
 | "Docker Desktop is not running" | Open Docker Desktop once, accept its terms, then press `r` |
 | "The download does not match the checksum" | The maker changed the file after winget recorded it, so it was not run. Retry in a few days |
 | "Visual Studio has no ARM64 C++ compiler" | Open **Visual Studio Installer**, choose **Modify**, and add the MSVC ARM64 build tools |
+| "Error in parsing the configuration file" | Choose **Edit** and fix what is listed, or restore the built-in list |
 | "Failed" | Press `r` to try again. Press `l` to read the log |
 
 Logs are in `%LOCALAPPDATA%\DotsRTX\logs`. For a problem you want to look into,
@@ -171,13 +212,13 @@ set the [log level](#log-level) to `full` first.
 
 <!-- applications:start -->
 
-315 entries: 286 for Windows and 29 for Ubuntu.
+289 entries: 260 for Windows and 29 for Ubuntu.
 
 | Status | Meaning | Entries |
 | --- | --- | ---: |
 | ✅ Native ARM64 | Built for ARM64. Runs at full speed. Installed first | 212 |
-| 🟡 Emulated | Built for Intel or AMD. Windows translates it, so it can be slower. Installed second | 76 |
-| ⚪ Not verified | Nobody has confirmed how it runs on ARM64. Installed last | 27 |
+| 🟡 Emulated | Built for Intel or AMD. Windows translates it, so it can be slower. Installed second | 52 |
+| ⚪ Not verified | Nobody has confirmed how it runs on ARM64. Installed last | 25 |
 
 **Recommended** means selected at first. **By hand** means Dots RTX opens the
 page and you finish it.
@@ -311,7 +352,6 @@ page and you finish it.
 | Cakewalk Sonar | ⚪ Not verified | Windows |  | Yes |
 | Gemini | ✅ Native ARM64 | Windows | Yes |  |
 | GitHub Copilot | ✅ Native ARM64 | Windows | Yes |  |
-| GoodSync | 🟡 Emulated | Windows | Yes |  |
 | Syncthing | ✅ Native ARM64 | Windows |  |  |
 | Google Chrome | ✅ Native ARM64 | Windows | Yes |  |
 | Google Drive shortcut | ✅ Native ARM64 | Windows | Yes |  |
@@ -379,13 +419,13 @@ page and you finish it.
 | Thorium Reader | ✅ Native ARM64 | Windows | Yes |  |
 | calibre | ✅ Native ARM64 | Windows |  |  |
 | GoldenDict-ng | 🟡 Emulated | Windows | Yes |  |
-| Microsoft Whiteboard | ⚪ Not verified | Windows |  | Yes |
 | GeoGebra Classic | 🟡 Emulated | Windows | Yes |  |
 | Apple Music | ⚪ Not verified | Windows |  |  |
 | iCloud for Windows | ⚪ Not verified | Windows |  |  |
 | Microsoft To Do | ⚪ Not verified | Windows |  |  |
 | Microsoft Copilot | ✅ Native ARM64 | Windows | Yes |  |
 | Apple TV | ⚪ Not verified | Windows |  |  |
+| Godot Engine | ✅ Native ARM64 | Windows | Yes |  |
 
 ### Command-line tools
 
@@ -521,36 +561,6 @@ page and you finish it.
 | vLLM container | ✅ Native ARM64 | Ubuntu |  |  |
 | TensorRT-LLM container | ✅ Native ARM64 | Ubuntu |  |  |
 | SGLang container | ✅ Native ARM64 | Ubuntu |  |  |
-
-### Steam games
-
-| Application | Status | Runs in | Recommended | By hand |
-| --- | --- | --- | :---: | :---: |
-| Cyberpunk 2077 | 🟡 Emulated | Windows |  | Yes |
-| 3DMark | ⚪ Not verified | Windows |  | Yes |
-| AppGameKit Classic | 🟡 Emulated | Windows |  | Yes |
-| Aseprite | 🟡 Emulated | Windows |  | Yes |
-| Batman: Arkham City GOTY | 🟡 Emulated | Windows |  | Yes |
-| Cities: Skylines | 🟡 Emulated | Windows |  | Yes |
-| Control Ultimate Edition | 🟡 Emulated | Windows |  | Yes |
-| Counter-Strike 2 | 🟡 Emulated | Windows |  | Yes |
-| Day of the Tentacle Remastered | 🟡 Emulated | Windows |  | Yes |
-| Full Throttle Remastered | 🟡 Emulated | Windows |  | Yes |
-| Godot Engine | ✅ Native ARM64 | Windows | Yes |  |
-| Grim Fandango Remastered | 🟡 Emulated | Windows |  | Yes |
-| GRIME | 🟡 Emulated | Windows |  | Yes |
-| Hollow Knight | 🟡 Emulated | Windows |  | Yes |
-| Hollow Knight: Silksong | 🟡 Emulated | Windows |  | Yes |
-| Metro 2033 Redux | 🟡 Emulated | Windows |  | Yes |
-| Metro Exodus | 🟡 Emulated | Windows |  | Yes |
-| Metro: Last Light Redux | 🟡 Emulated | Windows |  | Yes |
-| Pixel Studio | 🟡 Emulated | Windows |  | Yes |
-| RPG Maker MV | 🟡 Emulated | Windows |  | Yes |
-| Songs of Conquest | 🟡 Emulated | Windows |  | Yes |
-| The 7th Guest | 🟡 Emulated | Windows |  | Yes |
-| The Banner Saga | 🟡 Emulated | Windows |  | Yes |
-| The Curse of Monkey Island | 🟡 Emulated | Windows |  | Yes |
-| Universe Sandbox | 🟡 Emulated | Windows |  | Yes |
 
 <!-- applications:end -->
 

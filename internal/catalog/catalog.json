@@ -1,5 +1,5 @@
 {
- "version": "2027-01-01",
+ "version": "2027-01-02",
  "groups": [
   "System and developer tools",
   "NVIDIA SDKs and profilers",
@@ -10,8 +10,7 @@
   "Command-line tools",
   "Fonts",
   "WSL 2 Ubuntu",
-  "AI containers",
-  "Steam games"
+  "AI containers"
  ],
  "items": [
   {
@@ -46,9 +45,9 @@
    "steps": [
     {
      "type": "builtin",
-     "name": "driver-check",
      "url": "https://www.nvidia.com/en-us/drivers/",
-     "hint": "Pick RTX Spark, Studio or Game Ready"
+     "hint": "Pick RTX Spark, Studio or Game Ready",
+     "name": "driver-check"
     }
    ],
    "detect": {
@@ -3354,42 +3353,6 @@
    ]
   },
   {
-   "id": "goodsync",
-   "name": "GoodSync",
-   "group": "Desktop apps",
-   "target": "windows",
-   "arch": "emulated",
-   "default": true,
-   "vendor": "Siber Systems",
-   "covers": [
-    "GoodSync (with GoodSync Explorer)"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "winget",
-     "id": "SiberSystems.GoodSync"
-    }
-   ],
-   "detect": {
-    "type": "winget",
-    "values": [
-     "SiberSystems.GoodSync"
-    ]
-   },
-   "remove": [
-    {
-     "type": "winget-remove",
-     "id": "SiberSystems.GoodSync",
-     "source": "winget"
-    }
-   ],
-   "note": "Its maker replaces the download without a new address, so winget's checksum can lag behind. If the check fails, retry in a few days."
-  },
-  {
    "id": "syncthing",
    "name": "Syncthing",
    "group": "Desktop apps",
@@ -4169,12 +4132,12 @@
    "steps": [
     {
      "type": "github",
-     "repo": "aicodeking/pandacode",
-     "match": "(?i)windows.*arm64.*\\.exe$",
+     "url": "https://github.com/aicodeking/pandacode/releases",
      "args": [
       "/S"
      ],
-     "url": "https://github.com/aicodeking/pandacode/releases"
+     "repo": "aicodeking/pandacode",
+     "match": "(?i)windows.*arm64.*\\.exe$"
     }
    ],
    "detect": {
@@ -5618,6 +5581,7 @@
    "default": false,
    "vendor": "Kovid Goyal",
    "note": "Native since 9.21. The winget package is still x64 only, so this uses the maker's ARM64 installer. DRM-protected Apple Books will not open.",
+   "admin": "required",
    "covers": [
     "Books"
    ],
@@ -5643,8 +5607,7 @@
      "type": "registry-remove",
      "match": "(?i)^calibre (64bit|ARM64)$"
     }
-   ],
-   "admin": "required"
+   ]
   },
   {
    "id": "goldendict-ng",
@@ -5679,43 +5642,6 @@
      "type": "winget-remove",
      "id": "xiaoyifang.GoldenDict-ng",
      "source": "winget"
-    }
-   ]
-  },
-  {
-   "id": "microsoft-whiteboard",
-   "name": "Microsoft Whiteboard",
-   "group": "Desktop apps",
-   "target": "windows",
-   "arch": "unverified",
-   "default": false,
-   "vendor": "Microsoft",
-   "note": "Microsoft retired this app on October 16, 2026. Use Whiteboard on the web or in Teams.",
-   "covers": [
-    "Freeform"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "https://support.microsoft.com/en-us/whiteboard/retirement-standalone-microsoft-whiteboard-apps",
-     "hint": "Microsoft retired this app on October 16, 2026. Use Whiteboard on the web or in Teams"
-    }
-   ],
-   "detect": {
-    "type": "winget",
-    "values": [
-     "9MSPC6MP8FM4"
-    ]
-   },
-   "remove": [
-    {
-     "type": "winget-remove",
-     "id": "9MSPC6MP8FM4",
-     "source": "msstore"
     }
    ]
   },
@@ -8867,8 +8793,7 @@
    "steps": [
     {
      "type": "wsl",
-     "script": "curl -LsSf https://astral.sh/uv/install.sh | sh",
-     "root": false
+     "script": "curl -LsSf https://astral.sh/uv/install.sh | sh"
     }
    ],
    "detect": {
@@ -9120,8 +9045,7 @@
     },
     {
      "type": "wsl",
-     "script": "if [ -d ~/.tmux/plugins/tpm/.git ]; then git -C ~/.tmux/plugins/tpm pull --ff-only; else git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm; fi",
-     "root": false
+     "script": "if [ -d ~/.tmux/plugins/tpm/.git ]; then git -C ~/.tmux/plugins/tpm pull --ff-only; else git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm; fi"
     }
    ],
    "detect": {
@@ -9263,8 +9187,7 @@
    "steps": [
     {
      "type": "wsl",
-     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\n[ -x ~/venvs/train/bin/python ] || uv venv ~/venvs/train --python 3.12\nuv pip install --python ~/venvs/train/bin/python torch torchvision datasets trl peft accelerate bitsandbytes unsloth\n~/venvs/train/bin/python -c \"import torch; print('PyTorch', torch.__version__, 'CUDA available:', torch.cuda.is_available())\"",
-     "root": false
+     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\n[ -x ~/venvs/train/bin/python ] || uv venv ~/venvs/train --python 3.12\nuv pip install --python ~/venvs/train/bin/python torch torchvision datasets trl peft accelerate bitsandbytes unsloth\n~/venvs/train/bin/python -c \"import torch; print('PyTorch', torch.__version__, 'CUDA available:', torch.cuda.is_available())\""
     }
    ],
    "detect": {
@@ -9297,8 +9220,7 @@
    "steps": [
     {
      "type": "wsl",
-     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\n[ -x ~/venvs/tools/bin/python ] || uv venv ~/venvs/tools --python 3.12\nuv pip install --python ~/venvs/tools/bin/python tensorboard mlflow tiktoken grpcio nvitop",
-     "root": false
+     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\n[ -x ~/venvs/tools/bin/python ] || uv venv ~/venvs/tools --python 3.12\nuv pip install --python ~/venvs/tools/bin/python tensorboard mlflow tiktoken grpcio nvitop"
     }
    ],
    "detect": {
@@ -9614,8 +9536,7 @@
    "steps": [
     {
      "type": "wsl",
-     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\nuv tool install azure-cli --prerelease=allow",
-     "root": false
+     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\nuv tool install azure-cli --prerelease=allow"
     }
    ],
    "detect": {
@@ -9648,8 +9569,7 @@
    "steps": [
     {
      "type": "wsl",
-     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\nuv tool install langflow-base --with langflow --python 3.12",
-     "root": false
+     "script": "export PATH=\"$HOME/.local/bin:$PATH\"\nuv tool install langflow-base --with langflow --python 3.12"
     }
    ],
    "detect": {
@@ -9816,379 +9736,9 @@
    ]
   },
   {
-   "id": "steam-1091500",
-   "name": "Cyberpunk 2077",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "CD Projekt Red",
-   "note": "Reviewers ran it on RTX Spark. You may need to buy it again on Steam.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/1091500",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "1091500"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/1091500",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-223850",
-   "name": "3DMark",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "unverified",
-   "default": false,
-   "vendor": "UL Solutions",
-   "note": "Not every test may run on ARM64.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/223850",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "223850"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/223850",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-325180",
-   "name": "AppGameKit Classic",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "The Game Creators",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/325180",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "325180"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/325180",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-431730",
-   "name": "Aseprite",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Igara Studio",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/431730",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "431730"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/431730",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-200260",
-   "name": "Batman: Arkham City GOTY",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Warner Bros. Games",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/200260",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "200260"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/200260",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-255710",
-   "name": "Cities: Skylines",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Paradox Interactive",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/255710",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "255710"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/255710",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-870780",
-   "name": "Control Ultimate Edition",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Remedy Entertainment",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/870780",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "870780"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/870780",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-730",
-   "name": "Counter-Strike 2",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Valve",
-   "note": "A reviewer got into matches on RTX Spark.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/730",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "730"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/730",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-388210",
-   "name": "Day of the Tentacle Remastered",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Double Fine Productions",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/388210",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "388210"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/388210",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-228360",
-   "name": "Full Throttle Remastered",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Double Fine Productions",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/228360",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "228360"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/228360",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
    "id": "godot-engine",
    "name": "Godot Engine",
-   "group": "Steam games",
+   "group": "Desktop apps",
    "target": "windows",
    "arch": "native",
    "default": true,
@@ -10216,524 +9766,6 @@
      "type": "winget-remove",
      "id": "GodotEngine.GodotEngine",
      "source": "winget"
-    }
-   ]
-  },
-  {
-   "id": "steam-316790",
-   "name": "Grim Fandango Remastered",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Double Fine Productions",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/316790",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "316790"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/316790",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-1123050",
-   "name": "GRIME",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Clover Bite",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/1123050",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "1123050"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/1123050",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-367520",
-   "name": "Hollow Knight",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Team Cherry",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/367520",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "367520"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/367520",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-1030300",
-   "name": "Hollow Knight: Silksong",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Team Cherry",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/1030300",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "1030300"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/1030300",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-286690",
-   "name": "Metro 2033 Redux",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "4A Games",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/286690",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "286690"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/286690",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-412020",
-   "name": "Metro Exodus",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "4A Games",
-   "note": "The Enhanced Edition was reviewed at about 75 fps at 1080p Ultra on RTX Spark.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/412020",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "412020"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/412020",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-287390",
-   "name": "Metro: Last Light Redux",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "4A Games",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/287390",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "287390"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/287390",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-1204050",
-   "name": "Pixel Studio",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Hippo",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/1204050",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "1204050"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/1204050",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-363890",
-   "name": "RPG Maker MV",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "KADOKAWA",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/363890",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "363890"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/363890",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-867210",
-   "name": "Songs of Conquest",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Lavapotion",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/867210",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "867210"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/867210",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-255920",
-   "name": "The 7th Guest",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Trilobyte",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/255920",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "255920"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/255920",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-237990",
-   "name": "The Banner Saga",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Stoic",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/237990",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "237990"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/237990",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-730820",
-   "name": "The Curse of Monkey Island",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Lucasfilm Games",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/730820",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "730820"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/730820",
-     "hint": "Steam asks you to confirm"
-    }
-   ]
-  },
-  {
-   "id": "steam-230290",
-   "name": "Universe Sandbox",
-   "group": "Steam games",
-   "target": "windows",
-   "arch": "emulated",
-   "default": false,
-   "vendor": "Giant Army",
-   "note": "Not tested on ARM64; check the Steam page and refund window Not tested on this chip; check the Steam page and refund window.",
-   "needs": [
-    "steam"
-   ],
-   "sources": [
-    "equivalents-sheet",
-    "app-sheet"
-   ],
-   "steps": [
-    {
-     "type": "page",
-     "url": "steam://install/230290",
-     "hint": "Steam opens its install window; sign in first"
-    }
-   ],
-   "detect": {
-    "type": "steam",
-    "values": [
-     "230290"
-    ]
-   },
-   "remove": [
-    {
-     "type": "page",
-     "url": "steam://uninstall/230290",
-     "hint": "Steam asks you to confirm"
     }
    ]
   }

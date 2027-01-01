@@ -82,13 +82,32 @@ type Snapshot struct {
 	Ended       time.Time
 }
 
+// Progress reports how far a scan is: parts done out of total, and the
+// names of the parts still being looked at.
+type Progress func(done, total int, left []string)
+
+// ScanLabels names the parts of a scan for people.
+var ScanLabels = map[string]string{
+	"winget": "winget", "ubuntu": "Ubuntu", "windows": "Windows programs", "pip": "Python packages",
+	"uv": "uv tools", "cargo": "Cargo", "gem": "Ruby gems", "vscode": "VS Code extensions",
+	"docker": "Docker images", "npm": "npm packages", "driver": "NVIDIA driver",
+}
+
+func scanLabel(t string) string {
+	if l, ok := ScanLabels[t]; ok {
+		return l
+	}
+	return t
+}
+
 // Backend carries out one step.
 type Backend interface {
 	Step(j *Job, s catalog.Step) error
 	Elevated() bool
 	// Scan returns the installed items with their version, which is empty
-	// when unknown, and what it could not look at.
-	Scan(c *catalog.Catalog) (installed map[string]string, problems []string)
+	// when unknown, and what it could not look at. It calls progress, if
+	// set, each time one part of the computer has been looked at.
+	Scan(c *catalog.Catalog, progress Progress) (installed map[string]string, problems []string)
 }
 
 type Engine struct {

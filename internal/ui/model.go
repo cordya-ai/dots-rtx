@@ -3,8 +3,10 @@ package ui
 
 import (
 	"fmt"
+	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -22,6 +24,7 @@ const (
 	installed
 	review
 	running
+	editing
 )
 
 type Model struct {
@@ -55,6 +58,32 @@ type Model struct {
 	result  int
 	rescan  bool // the list of installed apps is older than the last run
 	quitNow bool
+
+	cfgPath  string            // apps.json, the list of applications
+	cfgErr   error             // apps.json is not readable JSON
+	cfgProbs []catalog.Problem // what is wrong in apps.json
+	modal    *modal
+	ed       *editor
+	prog     *scanProgress
+}
+
+// scanProgress is written by the scan and read on every tick.
+type scanProgress struct {
+	mu          sync.Mutex
+	done, total int
+	left        []string
+}
+
+func (p *scanProgress) set(done, total int, left []string) {
+	p.mu.Lock()
+	p.done, p.total, p.left = done, total, left
+	p.mu.Unlock()
+}
+
+func (p *scanProgress) get() (int, int, []string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.done, p.total, p.left
 }
 
 type dialog int
@@ -74,15 +103,59 @@ type (
 )
 
 func New(version string, c *catalog.Catalog, b engine.Backend, dir string, simulated bool, level engine.Level) *Model {
-	m := &Model{version: version, cat: c, backend: b, dir: dir, simulated: simulated, level: level, inv: map[string]string{}, w: 100, h: 30}
+	m := &Model{version: version, backend: b, dir: dir, simulated: simulated, level: level, inv: map[string]string{}, w: 100, h: 30,
+		cfgPath: filepath.Join(dir, catalog.FileName), prog: &scanProgress{}}
 	m.pick.selected, m.drop.selected = map[string]bool{}, map[string]bool{}
 	m.drop.remove = true
+	if c == nil {
+		c = &catalog.Catalog{}
+	}
+	m.useCatalog(c)
+	return m
+}
+
+// UseFile tells the interface where the list came from and what is wrong
+// with it. If it cannot be used, the interface asks to edit it or quit.
+func (m *Model) UseFile(path string, problems []catalog.Problem, err error) {
+	m.cfgPath, m.cfgProbs, m.cfgErr = path, problems, err
+	if m.ready() {
+		return
+	}
+	d := &modal{title: "Configuration file", msg: ParseErrorMessage, buttons: []string{"Edit", "Quit"}, esc: -1,
+		act: func(m *Model, b int) tea.Cmd {
+			if b == 1 {
+				return tea.Quit
+			}
+			m.openEditor()
+			return nil
+		}}
+	d.detail = []string{path}
+	if err != nil {
+		d.detail = append(d.detail, err.Error())
+	}
+	for i, p := range problems {
+		if i == 3 {
+			d.detail = append(d.detail, fmt.Sprintf("and %d more", len(problems)-3))
+			break
+		}
+		d.detail = append(d.detail, p.String())
+	}
+	m.modal = d
+}
+
+// ready reports whether the list of applications can be used.
+func (m *Model) ready() bool { return m.cfgErr == nil && len(m.cfgProbs) == 0 }
+
+// useCatalog switches to a list of applications, keeping what was picked.
+func (m *Model) useCatalog(c *catalog.Catalog) {
+	m.cat, m.cfgErr, m.cfgProbs = c, nil, nil
 	for _, it := range c.Items {
-		m.pick.selected[it.ID] = it.Default
+		if _, ok := m.pick.selected[it.ID]; !ok {
+			m.pick.selected[it.ID] = it.Default
+		}
 	}
 	m.pick.build(m)
 	m.drop.build(m)
-	return m
 }
 
 func (m *Model) has(id string) bool { _, ok := m.inv[id]; return ok }
@@ -96,12 +169,14 @@ func (m *Model) installedSet() map[string]bool {
 }
 
 func (m *Model) scan() tea.Cmd {
-	if m.scanning {
+	if m.scanning || !m.ready() {
 		return nil
 	}
 	m.scanning = true
+	c, p := m.cat, &scanProgress{}
+	m.prog = p
 	return func() tea.Msg {
-		inv, problems := m.backend.Scan(m.cat)
+		inv, problems := m.backend.Scan(c, p.set)
 		return scanMsg{inv, problems}
 	}
 }
@@ -150,6 +225,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	m.note = ""
+	if m.modal != nil {
+		return m.modalKey(k)
+	}
+	if m.screen == editing {
+		return m.edKey(msg)
+	}
 	if m.screen == running {
 		return m.runKey(k)
 	}
@@ -344,6 +425,7 @@ func (m *Model) choices() []choice {
 		c = append(c, choice{"admin", "Reopen as administrator", "Many installers need it, and Windows then asks only once"})
 	}
 	c = append(c, choice{"log", "Log level: " + m.level.String(), levelHint[m.level]})
+	c = append(c, choice{"apps", "Edit the application list", "Add, change or remove applications, saved in " + filepath.Base(m.cfgPath)})
 	return append(c, choice{"scan", "Look again", "Check what is installed right now"}, choice{"quit", "Quit", ""})
 }
 
@@ -365,6 +447,8 @@ func (m *Model) homeKey(k string) (tea.Model, tea.Cmd) {
 			} else {
 				m.resume()
 			}
+		case "apps":
+			m.openEditor()
 		case "install":
 			m.screen = install
 		case "installed":
@@ -572,17 +656,29 @@ func (m *Model) View() string {
 	case running:
 		sub = m.runTitle()
 		keys = m.runKeys()
+	case editing:
+		sub = m.edTitle()
+		keys = m.edKeys()
+	}
+	if m.modal != nil {
+		keys = []key{{"←→", "choose"}, {"Enter", "press"}}
 	}
 	if m.simulated {
 		sub += "   (simulation)"
 	}
-	out := append([]string{""}, banner(m.version, sub, m.w, m.h, m.screen == home)...)
-	out = append(out, sRule.Render(strings.Repeat("─", m.w)))
+	out := m.head(sub)
 	h := m.h - len(out) - 2
+	showScan := m.scanning && (m.screen == home || m.screen == installed) && h > 8
+	if showScan {
+		out = append(out, m.scanLine(), "")
+		h -= 2
+	}
 	var body []string
 	switch m.screen {
 	case home:
-		body = m.homeView(h)
+		if m.ready() {
+			body = m.homeView(h)
+		}
 	case install:
 		body = m.pick.view(m, m.w, h)
 	case installed:
@@ -593,6 +689,11 @@ func (m *Model) View() string {
 		body = lines[m.scroll:]
 	case running:
 		body = m.runView(h)
+	case editing:
+		body = m.edView(h)
+	}
+	if m.modal != nil {
+		body = m.modal.overlay(body, m.w, h)
 	}
 	for i := 0; i < h; i++ {
 		s := ""
@@ -608,4 +709,29 @@ func (m *Model) View() string {
 	}
 	out = append(out, footer(m.w, keys...))
 	return strings.Join(out, "\n")
+}
+
+// head is the banner and the rule under it.
+func (m *Model) head(sub string) []string {
+	out := append([]string{""}, banner(m.version, sub, m.w, m.h, m.screen == home)...)
+	return append(out, sRule.Render(strings.Repeat("─", m.w)))
+}
+
+// bodyHeight is the room between the banner and the footer.
+func (m *Model) bodyHeight() int { return m.h - len(m.head("")) - 2 }
+
+// scanLine shows how far the look at the computer has got.
+func (m *Model) scanLine() string {
+	done, total, left := m.prog.get()
+	frac := -1.0
+	count := ""
+	if total > 0 {
+		frac = float64(done) / float64(total)
+		count = fmt.Sprintf(" %d of %d", done, total)
+	}
+	s := "  " + sTitle.Render("Looking at what is installed ") + bar(max(10, min(36, m.w/4)), frac, m.tick, green) + sGray.Render(count)
+	if len(left) > 0 {
+		s += sDim.Render("   " + strings.Join(left, ", "))
+	}
+	return cut(s, m.w)
 }

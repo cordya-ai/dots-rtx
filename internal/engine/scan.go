@@ -154,7 +154,7 @@ func all(m map[string]string, values []string) (string, bool) {
 }
 
 // Scan looks at the computer once per tool, all tools at the same time.
-func (r *Real) Scan(c *catalog.Catalog) (map[string]string, []string) {
+func (r *Real) Scan(c *catalog.Catalog, progress Progress) (map[string]string, []string) {
 	refreshPath()
 	groups := map[string][]*catalog.Item{}
 	for _, it := range c.Items {
@@ -177,10 +177,32 @@ func (r *Real) Scan(c *catalog.Catalog) (map[string]string, []string) {
 		problems []string
 	)
 	add := func(id, version string) { mu.Lock(); found[id] = version; mu.Unlock() }
+	left := map[string]bool{}
+	for t := range groups {
+		left[t] = true
+	}
+	report := func() {
+		if progress == nil {
+			return
+		}
+		var names []string
+		for t := range left {
+			names = append(names, scanLabel(t))
+		}
+		sort.Strings(names)
+		progress(len(groups)-len(left), len(groups), names)
+	}
+	report()
 	for t, items := range groups {
 		wait.Add(1)
 		go func() {
-			defer wait.Done()
+			defer func() {
+				mu.Lock()
+				delete(left, t)
+				report()
+				mu.Unlock()
+				wait.Done()
+			}()
 			var err error
 			switch t {
 			case "ubuntu":
