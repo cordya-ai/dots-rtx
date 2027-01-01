@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // FileName is the configuration file in the Dots RTX data folder.
@@ -60,4 +61,33 @@ func writeFile(path string, b []byte) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// Newer reports whether the built-in list is a later edition than c.
+func Newer(c, builtIn *Catalog) bool {
+	return c != nil && builtIn != nil && builtIn.Version > c.Version
+}
+
+// Merge takes the built-in list and adds what only c has: applications the
+// user added, with their groups. Built-in applications the user changed or
+// removed come back as they are built in.
+func Merge(c, builtIn *Catalog) *Catalog {
+	out := &Catalog{Version: builtIn.Version, Groups: slices.Clone(builtIn.Groups)}
+	for _, it := range builtIn.Items {
+		x := *it
+		out.Items = append(out.Items, &x)
+	}
+	out.Index()
+	for _, it := range c.Items {
+		if out.Get(it.ID) != nil {
+			continue
+		}
+		if !slices.Contains(out.Groups, it.Group) {
+			out.Groups = append(out.Groups, it.Group)
+		}
+		x := *it
+		out.Items = append(out.Items, &x)
+	}
+	out.Index()
+	return out
 }
