@@ -119,6 +119,7 @@ func New(version string, c *catalog.Catalog, b engine.Backend, dir string, simul
 func (m *Model) UseFile(path string, problems []catalog.Problem, err error) {
 	m.cfgPath, m.cfgProbs, m.cfgErr = path, problems, err
 	if m.ready() {
+		m.offerNewerList()
 		return
 	}
 	d := &modal{title: "Configuration file", msg: ParseErrorMessage, buttons: []string{"Edit", "Quit"}, esc: -1,
@@ -186,7 +187,11 @@ func tick() tea.Cmd {
 }
 
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(tea.SetWindowTitle("Dots RTX "+m.version), m.scan(), tick())
+	var scan tea.Cmd
+	if m.modal == nil { // a question about the list comes first
+		scan = m.scan()
+	}
+	return tea.Batch(tea.SetWindowTitle("Dots RTX "+m.version), scan, tick())
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -734,4 +739,38 @@ func (m *Model) scanLine() string {
 		s += sDim.Render("   " + strings.Join(left, ", "))
 	}
 	return cut(s, m.w)
+}
+
+// offerNewerList asks to update apps.json when this version brings a newer
+// built-in list, so fixes to built-in applications reach people who already
+// have the file.
+func (m *Model) offerNewerList() {
+	builtIn, err := catalog.Load()
+	if err != nil || !catalog.Newer(m.cat, builtIn) {
+		return
+	}
+	m.modal = &modal{title: "Newer list of applications",
+		msg: "This version of Dots RTX comes with a newer list of applications than your " + filepath.Base(m.cfgPath) + ". Update it?",
+		detail: []string{"Applications you added stay. Built-in applications you changed or removed come back as they are built in, with their fixes.",
+			"Your current file is kept as " + filepath.Base(m.cfgPath) + ".bak."},
+		buttons: []string{"Update", "Keep mine"}, esc: 1,
+		act: func(m *Model, b int) tea.Cmd {
+			c := m.cat
+			if b == 0 {
+				c = catalog.Merge(m.cat, builtIn)
+				if p := c.Problems(); len(p) > 0 {
+					m.note = "Could not update the list: " + p[0].String()
+					return m.scan()
+				}
+			} else {
+				c.Version = builtIn.Version // do not ask again for this list
+			}
+			if err := c.Save(m.cfgPath); err != nil {
+				m.note = "Could not save " + m.cfgPath + ": " + err.Error()
+			} else if b == 0 {
+				m.note = "The list of applications was updated."
+			}
+			m.useCatalog(c)
+			return m.scan()
+		}}
 }

@@ -222,3 +222,40 @@ func TestScanShowsProgress(t *testing.T) {
 		}
 	}
 }
+
+func TestNewerBuiltInListIsOffered(t *testing.T) {
+	for _, update := range []bool{true, false} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, catalog.FileName)
+		c, _ := catalog.Load()
+		c.Version = "2000-01-01"
+		c.Groups = append(c.Groups, "Mine")
+		c.Items = append(c.Items, &catalog.Item{ID: "mine", Name: "Mine", Group: "Mine", Target: "windows", Arch: catalog.Native, Steps: []catalog.Step{{Type: "winget", ID: "Me.Mine"}}})
+		c.Get("boost").Steps[0].Script = "old"
+		c.Index()
+		if err := c.Save(path); err != nil {
+			t.Fatal(err)
+		}
+		d := openFile(t, dir)
+		if !has("Newer list of applications")(d.check()) || d.m.Init() == nil {
+			t.Fatal(d.check())
+		}
+		if update {
+			d.press("enter")
+		} else {
+			d.press("esc")
+		}
+		got, problems, err := catalog.ReadFile(path)
+		builtIn, _ := catalog.Load()
+		if err != nil || len(problems) > 0 || got.Version != builtIn.Version || got.Get("mine") == nil || !d.m.scanning {
+			t.Fatal(update, err, problems, got.Version)
+		}
+		if fixed := got.Get("boost").Steps[0].Script != "old"; fixed != update {
+			t.Fatal("update", update, "fixed", fixed)
+		}
+		d = openFile(t, dir) // asked once
+		if has("Newer list of applications")(d.check()) {
+			t.Fatal("asked again")
+		}
+	}
+}

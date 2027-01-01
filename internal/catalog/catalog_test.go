@@ -115,3 +115,23 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatal("the built-in list is not stored the way Save writes it")
 	}
 }
+
+func TestMergeKeepsWhatTheUserAdded(t *testing.T) {
+	builtIn, _ := Load()
+	old, _ := Load()
+	old.Version = "2000-01-01"
+	old.Groups = append(old.Groups, "Mine")
+	old.Items = append(old.Items[1:], &Item{ID: "mine", Name: "Mine", Group: "Mine", Target: "windows", Arch: Native, Steps: []Step{{Type: "winget", ID: "Me.Mine"}}})
+	old.Items[0].Name = "changed"
+	old.Index()
+	if !Newer(old, builtIn) || Newer(builtIn, builtIn) {
+		t.Fatal("Newer")
+	}
+	m := Merge(old, builtIn)
+	if m.Version != builtIn.Version || m.Get("mine") == nil || m.Get(builtIn.Items[0].ID) == nil || m.Get(old.Items[0].ID).Name == "changed" {
+		t.Fatal("merge")
+	}
+	if p := m.Problems(); len(p) > 0 {
+		t.Fatal(p)
+	}
+}

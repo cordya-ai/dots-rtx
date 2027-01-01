@@ -9,7 +9,7 @@ Copyright (C) 2027, Cordya AI. https://cordya.ai. Released under the
 [MIT License](LICENSE).
 
 > **Early version.** Version 1.2 ran on a real RTX Spark computer, and ten
-> applications failed. Version 1.2.1 answers each of them, and 1.3 adds an
+> applications failed. Version 1.2.1 answers each of them, 1.3.1 fixes boost and zlib, and 1.3 adds an
 > editable list of applications. Neither has run there yet. Install two or
 > three small applications before a long list.
 
@@ -73,7 +73,9 @@ Dots RTX is one file. There is no setup program.
 
    A window of at least 90 columns by 32 lines shows the full layout.
 
-To update, download the new file over the old one. To remove Dots RTX, delete
+To update, download the new file over the old one. If the new version brings a
+newer list of applications, it offers to update your `apps.json`: applications
+you added stay, and built-in ones get their fixes. To remove Dots RTX, delete
 the `DotsRTX` folder and `%LOCALAPPDATA%\DotsRTX`, which holds its logs.
 The applications it installed stay.
 
@@ -139,8 +141,11 @@ application with a problem. If the file is not readable JSON at all, the editor
 shows the line and offers to restore the built-in list. Your file is then kept
 as `apps.json.broken`.
 
-You can also edit `apps.json` in any text editor. **R** in the editor puts the
-built-in list back, for example after an update of Dots RTX brings a newer one.
+You can also edit `apps.json` in any text editor. When a new version of Dots
+RTX brings a newer built-in list, it asks once whether to update your file.
+Applications you added stay; built-in applications you changed come back as
+they are built in. **R** in the editor replaces the whole file with the
+built-in list.
 
 ## Keys
 
@@ -192,6 +197,7 @@ that moment on.
 | "Waits for a restart" | Restart Windows, then choose **Resume the last install** |
 | "Docker Desktop is not running" | Open Docker Desktop once, accept its terms, then press `r` |
 | "The download does not match the checksum" | The maker changed the file after winget recorded it, so it was not run. Retry in a few days |
+| "vcpkg found none of the Visual Studio instances" | Open **Visual Studio Installer**, choose **Modify** on Visual Studio Community, and add the MSVC ARM64 build tools |
 | "Visual Studio has no ARM64 C++ compiler" | Open **Visual Studio Installer**, choose **Modify**, and add the MSVC ARM64 build tools |
 | "Error in parsing the configuration file" | Choose **Edit** and fix what is listed, or restore the built-in list |
 | "Failed" | Press `r` to try again. Press `l` to read the log |
