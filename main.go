@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"time"
 
@@ -17,7 +18,7 @@ import (
 	"github.com/evandroreis-cordya/dots-rtx/internal/ui"
 )
 
-var version = "1.2.1"
+var version = "1.3.0"
 
 func main() {
 	if err := start(); err != nil {
@@ -32,6 +33,7 @@ func start() error {
 	showPlan := flag.Bool("plan", false, "print what the recommended selection installs, in order")
 	simulate := flag.Bool("simulate", false, "try the interface; nothing is installed or removed")
 	logLevel := flag.String("log-level", "", "full, warning or errors, for this session; without it the app uses the level you chose last")
+	config := flag.String("config", "", "the list of applications to use; without it, apps.json in the Dots RTX data folder (a fresh copy when simulating)")
 	flag.Parse()
 
 	if *showVersion {
@@ -45,9 +47,26 @@ func start() error {
 			return err
 		}
 	}
-	c, err := catalog.Load()
-	if err != nil {
-		return err
+	var err error
+	dir := engine.DataDir()
+	if *simulate {
+		if dir, err = os.MkdirTemp("", "dots-rtx-simulation"); err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+	}
+	path := *config
+	if path == "" {
+		path = filepath.Join(dir, catalog.FileName)
+	}
+	c, problems, err := catalog.ReadFile(path)
+	if *list || *showPlan {
+		if err == nil && len(problems) > 0 {
+			err = fmt.Errorf("%s", problems[0])
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w. Open Dots RTX to fix it", path, err)
+		}
 	}
 	if *list {
 		for _, it := range c.Items {
@@ -74,12 +93,7 @@ func start() error {
 	}
 
 	var b engine.Backend
-	dir := engine.DataDir()
 	if *simulate {
-		if dir, err = os.MkdirTemp("", "dots-rtx-simulation"); err != nil {
-			return err
-		}
-		defer os.RemoveAll(dir)
 		b = engine.NewSimulated(40*time.Millisecond, "nvidia-driver", "git", "powershell", "wsl", "wsl-user", "wsl-base", "vscode", "rustup", "procs", "vs-buildtools", "llama-cpp", "steam")
 	} else {
 		if runtime.GOOS != "windows" {
@@ -90,6 +104,8 @@ func start() error {
 	if *logLevel == "" {
 		level = engine.LoadLevel(dir)
 	}
-	_, err = tea.NewProgram(ui.New(version, c, b, dir, *simulate, level), tea.WithAltScreen()).Run()
+	m := ui.New(version, c, b, dir, *simulate, level)
+	m.UseFile(path, problems, err)
+	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
 	return err
 }

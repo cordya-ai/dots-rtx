@@ -25,8 +25,21 @@ func NewSimulated(tick time.Duration, installed ...string) *Simulated {
 
 func (s *Simulated) Elevated() bool { return true }
 
-func (s *Simulated) Scan(c *catalog.Catalog) (map[string]string, []string) {
-	time.Sleep(10 * s.Tick)
+func (s *Simulated) Scan(c *catalog.Catalog, progress Progress) (map[string]string, []string) {
+	parts := []string{"winget", "windows", "ubuntu", "pip", "npm", "cargo"}
+	for i := range parts {
+		if progress != nil {
+			var left []string
+			for _, p := range parts[i:] {
+				left = append(left, scanLabel(p))
+			}
+			progress(i, len(parts), left)
+		}
+		time.Sleep(4 * s.Tick)
+	}
+	if progress != nil {
+		progress(len(parts), len(parts), nil)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := map[string]string{}

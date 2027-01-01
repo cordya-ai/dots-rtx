@@ -44,41 +44,37 @@ var (
 	sPicked = lipgloss.NewStyle().Background(picked)
 )
 
-var bigLogo = []string{
-	`██████╗  ██████╗ ████████╗███████╗    ██████╗ ████████╗██╗  ██╗`,
-	`██╔══██╗██╔═══██╗╚══██╔══╝██╔════╝    ██╔══██╗╚══██╔══╝╚██╗██╔╝`,
-	`██║  ██║██║   ██║   ██║   ███████╗    ██████╔╝   ██║    ╚███╔╝ `,
-	`██║  ██║██║   ██║   ██║   ╚════██║    ██╔══██╗   ██║    ██╔██╗ `,
-	`██████╔╝╚██████╔╝   ██║   ███████║    ██║  ██║   ██║   ██╔╝ ██╗`,
-	`╚═════╝  ╚═════╝    ╚═╝   ╚══════╝    ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝`,
+// The logos are drawn in three sizes of one rounded font family, and the
+// largest that fits is shown.
+var hugeLogo = []string{
+	`▄▄▄▄▄       ▄▄▄▄    ▄▄▄▄▄▄▄▄    ▄▄▄▄              ▄▄▄▄▄▄    ▄▄▄▄▄▄▄▄  ▄▄▄  ▄▄▄`,
+	`██▀▀▀██    ██▀▀██   ▀▀▀██▀▀▀  ▄█▀▀▀▀█             ██▀▀▀▀██  ▀▀▀██▀▀▀   ██▄▄██ `,
+	`██    ██  ██    ██     ██     ██▄                 ██    ██     ██       ████  `,
+	`██    ██  ██    ██     ██      ▀████▄             ███████      ██        ██   `,
+	`██    ██  ██    ██     ██          ▀██            ██  ▀██▄     ██       ████  `,
+	`██▄▄▄██    ██▄▄██      ██     █▄▄▄▄▄█▀            ██    ██     ██      ██  ██ `,
+	`▀▀▀▀▀       ▀▀▀▀       ▀▀      ▀▀▀▀▀              ▀▀    ▀▀▀    ▀▀     ▀▀▀  ▀▀▀`,
 }
 
-// Copyright is shown under the name on every screen.
-const Copyright = "Copyright (C) 2027, Cordya AI."
-
-// hugeLogo is drawn from square dots, two columns wide and one line high.
-var hugeLogo = dots(
-	"1111. .111. 11111 .1111 . 1111. 11111 1...1",
-	"1...1 1...1 ..1.. 1.... . 1...1 ..1.. 1...1",
-	"1...1 1...1 ..1.. 1.... . 1...1 ..1.. .1.1.",
-	"1...1 1...1 ..1.. .111. . 1111. ..1.. ..1..",
-	"1...1 1...1 ..1.. ....1 . 1.1.. ..1.. .1.1.",
-	"1...1 1...1 ..1.. ....1 . 1..1. ..1.. 1...1",
-	"1111. .111. ..1.. 1111. . 1...1 ..1.. 1...1",
-)
-
-func dots(rows ...string) []string {
-	r := strings.NewReplacer("1", "██", ".", "  ", " ", "  ")
-	for i := range rows {
-		rows[i] = r.Replace(rows[i])
-	}
-	return rows
+var bigLogo = []string{
+	`▄▄▄▄    ▄▄▄▄ ▄▄▄▄▄▄▄  ▄▄▄▄         ▄▄▄▄▄ ▄▄▄▄▄▄▄ ▄    ▄`,
+	`█   ▀▄ ▄▀  ▀▄   █    █▀   ▀        █   ▀█   █     █  █ `,
+	`█    █ █    █   █    ▀█▄▄▄         █▄▄▄▄▀   █      ██  `,
+	`█    █ █    █   █        ▀█        █   ▀▄   █     ▄▀▀▄ `,
+	`█▄▄▄▀   █▄▄█    █    ▀▄▄▄█▀        █    ▀   █    ▄▀  ▀▄`,
 }
 
 var smallLogo = []string{
-	`█▀▄ █▀█ ▀█▀ █▀   █▀█ ▀█▀ ▀▄▀`,
-	`█▄▀ █▄█  █  ▄█   █▀▄  █  █ █`,
+	`╺┳┓┏━┓╺┳╸┏━┓   ┏━┓╺┳╸╻ ╻`,
+	` ┃┃┃ ┃ ┃ ┗━┓   ┣┳┛ ┃ ┏╋┛`,
+	`╺┻┛┗━┛ ╹ ┗━┛   ╹┗╸ ╹ ╹ ╹`,
 }
+
+// Copyright is shown under the name on every screen, followed by Site.
+const (
+	Copyright = "Copyright (C) 2027, Cordya AI."
+	Site      = "https://cordya.ai"
+)
 
 // gradient colors text from green to mint, left to right.
 func gradient(s string, n int) string {
@@ -98,25 +94,29 @@ func gradient(s string, n int) string {
 }
 
 // banner picks the largest logo that leaves room for the screen below it.
+// A blank line keeps the copyright apart from the logo and the name.
 func banner(version, right string, w, h int, home bool) []string {
 	title := sBold.Render("Dots RTX") + " " + sPill.Render("v"+version)
-	legal := sGray.Render(Copyright)
+	legal := cut("  "+sGray.Render(Copyright)+"  "+sInfo.Render(Site), w)
 	logo := hugeLogo
-	if w < ansi.StringWidth(hugeLogo[0])+4 || h < 30 {
+	if w < ansi.StringWidth(hugeLogo[0])+4 || h < 32 {
 		logo = bigLogo
-		if !home || w < 70 || h < 24 {
+		if !home || w < ansi.StringWidth(bigLogo[0])+4 || h < 26 {
+			n := ansi.StringWidth(smallLogo[0])
 			return []string{
-				cut("  "+gradient(smallLogo[0], 28)+"   "+title, w),
-				cut("  "+gradient(smallLogo[1], 28)+"   "+sGray.Render(right), w),
-				cut("  "+legal, w),
+				cut("  "+gradient(smallLogo[0], n)+"   "+title, w),
+				cut("  "+gradient(smallLogo[1], n)+"   "+sGray.Render(right), w),
+				cut("  "+gradient(smallLogo[2], n), w),
+				"",
+				legal,
 			}
 		}
 	}
 	var out []string
 	for _, l := range logo {
-		out = append(out, "  "+gradient(l, ansi.StringWidth(l)))
+		out = append(out, cut("  "+gradient(l, ansi.StringWidth(l)), w))
 	}
-	return append(out, cut("  "+title+"   "+sText.Render(right), w), "  "+legal)
+	return append(out, "", cut("  "+title+"   "+sText.Render(right), w), legal)
 }
 
 // bar draws a progress bar. A negative fraction means unknown and shows a

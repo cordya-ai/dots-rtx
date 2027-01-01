@@ -29,7 +29,7 @@ func open(t *testing.T, dir string, b engine.Backend, w, h int) *driver {
 }
 
 func (d *driver) scan() {
-	inv, problems := d.m.backend.Scan(d.m.cat)
+	inv, problems := d.m.backend.Scan(d.m.cat, nil)
 	d.m.Update(scanMsg{inv, problems})
 	d.check()
 }
