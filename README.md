@@ -1,8 +1,8 @@
-# dots-rtx
-Application that installs and necessary tools, frameworks, SDK, NVIDIA Stack, and libraries, for RTX Spark running Windows 11 and WSL 2 (Ubuntu)
+# Dots RTX
+Application that installs necessary tools, frameworks, SDK, NVIDIA Stack, and libraries for RTX Spark running Windows 11 and WSL 2 (Ubuntu)
 
-Dots RTX is a terminal app that installs, updates and uninstalls applications on an RTX
-Spark ProArt P16, in Windows 11 on Arm and in Ubuntu under WSL 2. Native ARM64
+Dots RTX is a terminal app that installs, updates, and uninstalls applications on an RTX
+Spark ProArt P16, in Windows 11 on ARM and in Ubuntu under WSL 2. Native ARM64
 applications go first, then emulated ones, then those nobody has verified.
 
 Copyright (C) 2027, Cordya AI. https://cordya.ai. Released under the
