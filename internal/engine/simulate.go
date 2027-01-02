@@ -51,6 +51,28 @@ func (s *Simulated) Scan(c *catalog.Catalog, progress Progress) (map[string]stri
 	return out, nil
 }
 
+// Updates offers a newer version of everything that started out installed.
+func (s *Simulated) Updates(c *catalog.Catalog, installed map[string]string, progress Progress) (map[string]string, []string) {
+	parts := []string{"winget", "cargo", "ubuntu"}
+	for i := range parts {
+		if progress != nil {
+			var left []string
+			for _, p := range parts[i:] {
+				left = append(left, scanLabel(p))
+			}
+			progress(i, len(parts), left)
+		}
+		time.Sleep(8 * s.Tick)
+	}
+	out := map[string]string{}
+	for id, v := range installed {
+		if it := c.Get(id); v == "1.0" && it != nil && len(it.UpdateSteps()) > 0 {
+			out[id] = "1.1"
+		}
+	}
+	return out, nil
+}
+
 func (s *Simulated) Step(j *Job, st catalog.Step) error {
 	seed := 0
 	for _, c := range j.Item.ID {
@@ -83,7 +105,7 @@ func (s *Simulated) Step(j *Job, st catalog.Step) error {
 	if j.Remove {
 		delete(s.installed, j.Item.ID)
 	} else {
-		s.installed[j.Item.ID] = "1.0"
+		s.installed[j.Item.ID] = "1.1"
 	}
 	return nil
 }

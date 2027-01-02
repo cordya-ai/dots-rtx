@@ -32,10 +32,18 @@ type command struct {
 	args  []string
 	raw   string // the whole command line as Windows stores it, instead of args
 	pty   bool
+	cols  int // width of the console, 200 if not set
 	pause pauseMode
 	sink  io.Writer // raw output; nil means log each line through onLine
 	line  func(string)
 	kill  func() // extra clean-up when the user forces a stop
+}
+
+func (c command) width() int {
+	if c.cols == 0 {
+		return 200
+	}
+	return c.cols
 }
 
 type sinkFunc func([]byte)

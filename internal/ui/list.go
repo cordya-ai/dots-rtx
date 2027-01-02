@@ -23,9 +23,10 @@ var filters = []filter{
 	{"Ubuntu", func(i *catalog.Item) bool { return i.Target == "wsl" }},
 }
 
-// list is the checkbox list behind both the Install and the Installed view.
+// list is the checkbox list behind the Install, Installed and Update views.
 type list struct {
 	remove   bool // the Installed view: pick what to uninstall
+	update   bool // the Update view: pick what to update
 	selected map[string]bool
 	filter   int
 	query    string
@@ -50,7 +51,7 @@ func (l *list) build(m *Model) {
 	for _, g := range m.cat.Groups {
 		first := true
 		for _, it := range m.cat.Items {
-			if it.Group != g || !filters[l.filter].ok(it) || (l.remove && !m.has(it.ID)) {
+			if it.Group != g || !filters[l.filter].ok(it) || (l.remove && !m.has(it.ID)) || (l.update && !m.outdated(it)) {
 				continue
 			}
 			if q != "" && !strings.Contains(strings.ToLower(it.Name+" "+it.Vendor+" "+strings.Join(it.Covers, " ")), q) {
@@ -77,7 +78,23 @@ func (l *list) can(m *Model, it *catalog.Item) bool {
 	if l.remove {
 		return m.has(it.ID) && len(it.Remove) > 0
 	}
+	if l.update {
+		return m.outdated(it)
+	}
 	return !m.has(it.ID)
+}
+
+func (m *Model) outdated(it *catalog.Item) bool {
+	return m.has(it.ID) && m.newer[it.ID] != ""
+}
+
+// versions says what an update changes. The installed version may be unknown,
+// and newer names the package when the application has several.
+func versions(old, newer string) string {
+	if old == "" || strings.Contains(newer, " ") {
+		return "to " + newer
+	}
+	return old + " → " + newer
 }
 
 func (l *list) count(m *Model) int {
@@ -180,7 +197,7 @@ func (l *list) key(m *Model, k string, runes []rune) bool {
 	case "n":
 		clear(l.selected)
 	case "d":
-		if l.remove {
+		if l.remove || l.update {
 			return false
 		}
 		clear(l.selected)
@@ -240,10 +257,19 @@ func (l *list) view(m *Model, w, h int) []string {
 		if l.remove && l.query == "" && l.filter == 0 {
 			what = "None of the applications in the catalog is installed yet."
 		}
-		if m.scanning {
+		if l.update && l.query == "" && l.filter == 0 {
+			what = "No newer versions found for the applications Dots RTX can update."
+		}
+		if m.scanning || (l.update && m.newer == nil) {
 			what = "Looking at this computer…"
 		}
-		return append(out, "   "+sGray.Render(what))
+		out = append(out, "   "+sGray.Render(what))
+		if l.update && !m.checking {
+			for _, p := range m.unknown {
+				out = append(out, "   "+sWarn.Render(cut("Could not check "+p, w-4)))
+			}
+		}
+		return out
 	}
 	if l.cursor-1 < l.top { // keep the group title in sight
 		l.top = max(0, l.cursor-1)
@@ -312,7 +338,7 @@ func (l *list) row(m *Model, i, w int) string {
 	it := r.item
 	box, name := sDim.Render("[ ]"), sText
 	switch {
-	case !l.remove && m.has(it.ID):
+	case !l.remove && !l.update && m.has(it.ID):
 		box, name = sGreen.Render(" ● "), sGray
 	case l.remove && !l.can(m, it):
 		box, name = sDim.Render(" · "), sGray
@@ -324,6 +350,8 @@ func (l *list) row(m *Model, i, w int) string {
 	right := archTag(it.Arch)
 	switch v := m.inv[it.ID]; {
 	case !m.has(it.ID):
+	case l.update:
+		right = sGray.Render(cut(versions(v, m.newer[it.ID]), max(12, w/3))) + "  " + right
 	case l.remove:
 		right = sGray.Render(cut(v, 18)) + "  " + right
 	default:
@@ -354,6 +382,9 @@ func (l *list) details(m *Model) []string {
 	if m.has(it.ID) {
 		out = append(out, sGreen.Render(strings.TrimSpace("Installed "+m.inv[it.ID])))
 	}
+	if l.update {
+		out = append(out, sInfo.Render("Newest "+m.newer[it.ID]))
+	}
 	out = append(out, "")
 	if l.remove && it.Keep != "" {
 		out = append(out, sWarn.Render("Not removed by this app. ")+sText.Render(it.Keep+"."), "")
@@ -364,7 +395,7 @@ func (l *list) details(m *Model) []string {
 	if len(it.Covers) > 0 {
 		out = append(out, sGray.Render("Takes the place of ")+sText.Render(strings.Join(it.Covers, ", ")), "")
 	}
-	if !l.remove && len(it.Needs) > 0 {
+	if !l.remove && !l.update && len(it.Needs) > 0 {
 		var n []string
 		for _, id := range it.Needs {
 			if !m.has(id) {

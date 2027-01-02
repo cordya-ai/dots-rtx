@@ -111,7 +111,7 @@ func TestAddChangeAndRemoveAnApplication(t *testing.T) {
 	dir := t.TempDir()
 	d := openFile(t, dir)
 	path := filepath.Join(dir, catalog.FileName)
-	v := d.press("down", "down", "down")
+	v := d.press("down", "down", "down", "down")
 	if !has("▌ Edit the application list")(v) {
 		t.Fatal(v)
 	}
@@ -175,7 +175,7 @@ func TestAddChangeAndRemoveAnApplication(t *testing.T) {
 
 func TestScriptsAreEditedInATextArea(t *testing.T) {
 	d := openFile(t, t.TempDir())
-	d.press("down", "down", "down", "enter", "a")
+	d.press("down", "down", "down", "down", "enter", "a")
 	d.typ("Hello")
 	for range 9 {
 		d.press("down")

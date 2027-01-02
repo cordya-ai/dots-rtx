@@ -68,6 +68,7 @@ type ItemState struct {
 // Snapshot is a copy of everything the interface shows.
 type Snapshot struct {
 	Remove      bool
+	Update      bool
 	Items       []ItemState
 	Manual      []*catalog.Item
 	Current     int // -1 when nothing runs
@@ -90,7 +91,7 @@ type Progress func(done, total int, left []string)
 var ScanLabels = map[string]string{
 	"winget": "winget", "ubuntu": "Ubuntu", "windows": "Windows programs", "pip": "Python packages",
 	"uv": "uv tools", "cargo": "Cargo", "gem": "Ruby gems", "vscode": "VS Code extensions",
-	"docker": "Docker images", "npm": "npm packages", "driver": "NVIDIA driver",
+	"docker": "Docker images", "github": "GitHub releases", "npm": "npm packages", "driver": "NVIDIA driver",
 }
 
 func scanLabel(t string) string {
@@ -108,6 +109,9 @@ type Backend interface {
 	// when unknown, and what it could not look at. It calls progress, if
 	// set, each time one part of the computer has been looked at.
 	Scan(c *catalog.Catalog, progress Progress) (installed map[string]string, problems []string)
+	// Updates returns the newer version of each installed item that has
+	// one, and what it could not look at. installed comes from Scan.
+	Updates(c *catalog.Catalog, installed map[string]string, progress Progress) (newer map[string]string, problems []string)
 }
 
 type Engine struct {
@@ -116,6 +120,7 @@ type Engine struct {
 	store   *Store
 	log     *logFile
 	remove  bool
+	update  bool
 
 	mu          sync.Mutex
 	items       []*ItemState
@@ -133,7 +138,7 @@ type Engine struct {
 
 // New prepares a run. Results already recorded in store are kept.
 func New(p *plan.Plan, b Backend, store *Store) *Engine {
-	e := &Engine{ctl: newControl(), backend: b, store: store, remove: p.Remove, manual: p.Manual, index: map[string]int{}, current: -1}
+	e := &Engine{ctl: newControl(), backend: b, store: store, remove: p.Remove, update: p.Update, manual: p.Manual, index: map[string]int{}, current: -1}
 	for i, en := range p.Entries {
 		st := &ItemState{Item: en.Item, Added: en.Added, Status: Pending, Frac: -1}
 		if r, ok := store.Result(en.Item.ID); ok && (r.Status.OK() || r.Status == NeedsYou) {
@@ -197,7 +202,7 @@ func (e *Engine) Snapshot() Snapshot {
 	e.ctl.mu.Unlock()
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	s := Snapshot{Remove: e.remove, Manual: e.manual, Current: e.current, Paused: sig.paused, Holding: holding, Canceling: sig.cancel,
+	s := Snapshot{Remove: e.remove, Update: e.update, Manual: e.manual, Current: e.current, Paused: sig.paused, Holding: holding, Canceling: sig.cancel,
 		AskContinue: e.ask, Finished: e.finished, Started: e.started, Ended: e.ended}
 	for _, it := range e.items {
 		s.Items = append(s.Items, *it)
@@ -315,6 +320,9 @@ func (e *Engine) obstacle(it *catalog.Item) (Status, string) {
 		return "", ""
 	}
 	for _, id := range it.Needs {
+		if e.update {
+			break // what it needs is there, even if that did not update
+		}
 		i, ok := e.index[id]
 		if !ok {
 			continue // a page to open by hand; cannot be checked
@@ -346,14 +354,18 @@ func (e *Engine) runItem(i int) (canceled bool) {
 	item := it.Item
 	e.mu.Unlock()
 	steps := item.Steps
-	if e.remove {
+	switch {
+	case e.remove:
 		steps = item.Remove
 		e.logf("== Removing %s", item.Name)
-	} else {
+	case e.update:
+		steps = item.UpdateSteps()
+		e.logf("== Updating %s", item.Name)
+	default:
 		e.logf("== %s (%s)", item.Name, item.Arch.Label())
 	}
 
-	j := &Job{e: e, i: i, Item: item, Remove: e.remove, control: e.ctl}
+	j := &Job{e: e, i: i, Item: item, Remove: e.remove, Update: e.update, control: e.ctl}
 	var err error
 	already := true
 	for _, s := range steps {
@@ -396,6 +408,7 @@ type Job struct {
 	i      int
 	Item   *catalog.Item
 	Remove bool
+	Update bool
 
 	last      time.Time
 	lastBytes int64

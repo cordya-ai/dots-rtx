@@ -125,7 +125,7 @@ func startConsole(name string, c command) (process, error) {
 		return nil, err
 	}
 	var pc windows.Handle
-	err := windows.CreatePseudoConsole(windows.Coord{X: 200, Y: 50}, inR, outW, 0, &pc)
+	err := windows.CreatePseudoConsole(windows.Coord{X: int16(c.width()), Y: 50}, inR, outW, 0, &pc)
 	windows.CloseHandle(inR)
 	windows.CloseHandle(outW)
 	fail := func(err error) (process, error) {

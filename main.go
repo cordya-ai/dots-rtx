@@ -1,4 +1,4 @@
-// Dots RTX installs and uninstalls applications on an RTX Spark ProArt P16,
+// Dots RTX installs, updates and uninstalls applications on an RTX Spark ProArt P16,
 // in Windows and in Ubuntu under WSL 2, native ARM64 first.
 package main
 
@@ -18,7 +18,7 @@ import (
 	"github.com/evandroreis-cordya/dots-rtx/internal/ui"
 )
 
-var version = "1.3.1"
+var version = "1.4.0"
 
 func main() {
 	if err := start(); err != nil {
@@ -31,7 +31,7 @@ func start() error {
 	showVersion := flag.Bool("version", false, "print the version")
 	list := flag.Bool("list", false, "print the catalog")
 	showPlan := flag.Bool("plan", false, "print what the recommended selection installs, in order")
-	simulate := flag.Bool("simulate", false, "try the interface; nothing is installed or removed")
+	simulate := flag.Bool("simulate", false, "try the interface; nothing is installed, updated or removed")
 	logLevel := flag.String("log-level", "", "full, warning or errors, for this session; without it the app uses the level you chose last")
 	config := flag.String("config", "", "the list of applications to use; without it, apps.json in the Dots RTX data folder (a fresh copy when simulating)")
 	flag.Parse()

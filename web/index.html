@@ -84,6 +84,7 @@
       <tr><th scope="row">Install in the right order</th><td>Find out what was missing when something fails.</td><td>It adds what your selection needs and puts that first.</td></tr>
       <tr><th scope="row">Set up Windows and Ubuntu</th><td>Switch between two systems and several package managers.</td><td>One list covers both, and it sets up WSL 2 for you.</td></tr>
       <tr><th scope="row">Trust the files</th><td>Check signatures and checksums yourself, or skip it.</td><td>An installer it downloads directly runs only with a matching checksum or a valid signature.</td></tr>
+      <tr><th scope="row">Keep it up to date</th><td>Ask winget, pip, npm, Cargo and Ubuntu, one after the other.</td><td>It asks all of them at once and updates what you pick.</td></tr>
       <tr><th scope="row">Undo it</th><td>Remember what you installed, and from where.</td><td>It shows what is on the computer and uninstalls what you pick.</td></tr>
     </tbody>
   </table>
@@ -122,6 +123,7 @@
       <button role="tab" id="tab-choose" aria-controls="panel-choose" aria-selected="true">Choose</button>
       <button role="tab" id="tab-review" aria-controls="panel-review" aria-selected="false" tabindex="-1">Review</button>
       <button role="tab" id="tab-pause" aria-controls="panel-pause" aria-selected="false" tabindex="-1">Pause</button>
+      <button role="tab" id="tab-update" aria-controls="panel-update" aria-selected="false" tabindex="-1">Update</button>
       <button role="tab" id="tab-uninstall" aria-controls="panel-uninstall" aria-selected="false" tabindex="-1">Uninstall</button>
       <button role="tab" id="tab-edit" aria-controls="panel-edit" aria-selected="false" tabindex="-1">Customize</button>
     </div>
@@ -136,6 +138,10 @@
     <div role="tabpanel" id="panel-pause" aria-labelledby="tab-pause" tabindex="0">
       <div class="says"><h3>Pause, cancel, pick it up later</h3><p>A download stops where it is. An installer that is already changing Windows finishes first. If you cancel, the next start offers to resume.</p></div>
       <pre class="screen wide" aria-hidden="true">{{screen pause-wide}}</pre><pre class="screen narrow" aria-hidden="true">{{screen pause-narrow}}</pre>
+    </div>
+    <div role="tabpanel" id="panel-update" aria-labelledby="tab-update" tabindex="0">
+      <div class="says"><h3>Bring it all up to date</h3><p>Dots RTX finds newer versions of what you have, in Windows and in Ubuntu, and shows the old and new version side by side. Pick what to update. A few tools, such as the CUDA Toolkit, stay at the version in the list so the rest keeps working with them.</p></div>
+      <pre class="screen wide" aria-hidden="true">{{screen update-wide}}</pre><pre class="screen narrow" aria-hidden="true">{{screen update-narrow}}</pre>
     </div>
     <div role="tabpanel" id="panel-uninstall" aria-labelledby="tab-uninstall" tabindex="0">
       <div class="says"><h3>Remove what you don’t need</h3><p>Installed applications are listed with their versions. Before it uninstalls, Dots RTX names every folder it will delete and every application that may stop working.</p></div>

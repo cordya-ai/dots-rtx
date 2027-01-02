@@ -28,6 +28,14 @@ func open(t *testing.T, dir string, b engine.Backend, w, h int) *driver {
 	return d
 }
 
+// lookForUpdates looks for newer versions the way the Update screen does.
+func (d *driver) lookForUpdates() {
+	d.m.checking = false
+	newer, problems := d.m.backend.Updates(d.m.cat, d.m.inv, nil)
+	d.m.Update(newerMsg{newer, problems})
+	d.check()
+}
+
 func (d *driver) scan() {
 	inv, problems := d.m.backend.Scan(d.m.cat, nil)
 	d.m.Update(scanMsg{inv, problems})
@@ -108,7 +116,13 @@ func TestEveryScreenFits(t *testing.T) {
 			d.press("end", "pgdown", "home", "right", "left", "f")
 		}
 		d.press("tab", "a", "enter", "pgdown", "esc", "esc")
-		d.press("up", "enter", "d", "enter", "pgdown", "pgdown", "down")
+		d.press("down", "enter")
+		d.lookForUpdates()
+		for range filters {
+			d.press("end", "pgdown", "home", "right", "left", "f")
+		}
+		d.press("enter", "pgdown", "esc", "esc")
+		d.press("up", "up", "enter", "d", "enter", "pgdown", "pgdown", "down")
 	}
 }
 
@@ -138,6 +152,43 @@ func TestInstallThenUninstall(t *testing.T) {
 	d.until("result", has("Everything you picked was removed"))
 	if d.m.has("rustup") || !d.m.has("eza") {
 		t.Fatal(d.m.inv)
+	}
+}
+
+func TestUpdate(t *testing.T) {
+	dir := t.TempDir()
+	d := open(t, dir, engine.NewSimulated(3*time.Millisecond, "git", "powershell", "procs", "steam", "llama-cpp"), 110, 30)
+	d.press("down", "down")
+	if v := d.press("enter"); !has("Looking for newer versions")(v) {
+		t.Fatal(v)
+	}
+	d.lookForUpdates()
+	v := d.check() // llama.cpp has no way to update
+	if !has("Update   4 found, 4 selected")(v) || !has("1.0 → 1.1")(v) || has("llama.cpp")(v) {
+		t.Fatal(v)
+	}
+	if v = d.press("enter"); !has("4 applications will be updated")(v) || has("needed by your selection")(v) {
+		t.Fatal(v)
+	}
+	d.press("enter")
+	d.until("second", has("1 of 4"))
+	d.press("c", "y")
+	d.until("canceled", has("Finished in"))
+
+	d = open(t, dir, d.m.backend, 110, 30) // the run survives a restart of the app
+	if v = d.check(); !has("Resume the last update")(v) {
+		t.Fatal(v)
+	}
+	d.press("enter")
+	d.until("result", has("Everything you picked is up to date"))
+	d.press("enter")
+	if d.m.inv["git"] != "1.1" || d.m.inv["steam"] != "1.1" || d.m.inv["llama-cpp"] != "1.0" {
+		t.Fatal(d.m.inv)
+	}
+	d.press("down", "down", "enter")
+	d.lookForUpdates()
+	if v = d.press("enter"); !has("nothing to update")(v) || !has("No newer versions found")(v) {
+		t.Fatal(v)
 	}
 }
 
@@ -182,7 +233,7 @@ func TestPauseCancelResume(t *testing.T) {
 func TestLogLevel(t *testing.T) {
 	dir := t.TempDir()
 	d := open(t, dir, engine.NewSimulated(3*time.Millisecond), 100, 30)
-	if v := d.press("down", "down", "enter"); !has("Log level: warning")(v) {
+	if v := d.press("down", "down", "down", "enter"); !has("Log level: warning")(v) {
 		t.Fatal(v)
 	}
 	d = open(t, dir, d.m.backend, 100, 30) // remembered
