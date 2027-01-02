@@ -15,7 +15,7 @@ import (
 	"github.com/evandroreis-cordya/dots-rtx/internal/catalog"
 )
 
-const venvPython = `C:\venvs\ai\Scripts\python.exe`
+const venvPython = catalog.VenvPython
 
 // listers ask one tool for everything it manages, as lower-case name to
 // version. A tool that is not there manages nothing.
@@ -25,7 +25,12 @@ var listers = map[string]func() (map[string]string, error){
 		if _, err := os.Stat(venvPython); err != nil {
 			return nil, nil
 		}
-		return listTool(pipLine, venvPython, "-m", "pip", "list", "--format", "freeze", "--disable-pip-version-check")
+		m, err := listTool(pipLine, venvPython, "-m", "pip", "list", "--format", "freeze", "--disable-pip-version-check")
+		out := map[string]string{}
+		for n, v := range m {
+			out[pipName(n)] = v
+		}
+		return out, err
 	},
 	"uv":    func() (map[string]string, error) { return listTool(nameVersion, "uv", "tool", "list") },
 	"cargo": func() (map[string]string, error) { return listTool(nameVersion, "cargo", "install", "--list") },
@@ -47,6 +52,10 @@ var (
 	pipLine     = regexp.MustCompile(`^([\w.-]+)(?:==| @ )(\S+)`)
 	wholeLine   = regexp.MustCompile(`^(\S+)()$`)
 )
+
+// pipName makes the spellings of a Python package the same: pip prints
+// huggingface_hub for huggingface-hub.
+func pipName(n string) string { return strings.ReplaceAll(strings.ToLower(n), "_", "-") }
 
 func listTool(re *regexp.Regexp, name string, args ...string) (map[string]string, error) {
 	if _, err := exec.LookPath(name); err != nil {
@@ -170,6 +179,33 @@ func (r *Real) Scan(c *catalog.Catalog, progress Progress) (map[string]string, [
 		}
 		groups[t] = append(groups[t], it)
 	}
+	return each(groups, progress, func(t string, items []*catalog.Item, add func(id, version string)) error {
+		switch t {
+		case "ubuntu":
+			return r.scanUbuntu(items, add)
+		case "windows":
+			scanWindows(items, add)
+			return nil
+		}
+		list := listers[t]
+		if list == nil {
+			return fmt.Errorf("no way to look for it")
+		}
+		m, err := list()
+		if err != nil {
+			return err
+		}
+		for _, it := range items {
+			if v, ok := all(m, it.Detect.Values); ok {
+				add(it.ID, v)
+			}
+		}
+		return nil
+	})
+}
+
+// each looks at every group at the same time and collects what look adds.
+func each(groups map[string][]*catalog.Item, progress Progress, look func(t string, items []*catalog.Item, add func(id, version string)) error) (map[string]string, []string) {
 	var (
 		mu       sync.Mutex
 		wait     sync.WaitGroup
@@ -196,39 +232,15 @@ func (r *Real) Scan(c *catalog.Catalog, progress Progress) (map[string]string, [
 	for t, items := range groups {
 		wait.Add(1)
 		go func() {
-			defer func() {
-				mu.Lock()
-				delete(left, t)
-				report()
-				mu.Unlock()
-				wait.Done()
-			}()
-			var err error
-			switch t {
-			case "ubuntu":
-				err = r.scanUbuntu(items, add)
-			case "windows":
-				scanWindows(items, add)
-			default:
-				list := listers[t]
-				if list == nil {
-					err = fmt.Errorf("no way to look for it")
-					break
-				}
-				var m map[string]string
-				if m, err = list(); err == nil {
-					for _, it := range items {
-						if v, ok := all(m, it.Detect.Values); ok {
-							add(it.ID, v)
-						}
-					}
-				}
-			}
+			defer wait.Done()
+			err := look(t, items, add)
+			mu.Lock()
+			defer mu.Unlock()
 			if err != nil {
-				mu.Lock()
 				problems = append(problems, t+": "+err.Error())
-				mu.Unlock()
 			}
+			delete(left, t)
+			report()
 		}()
 	}
 	wait.Wait()

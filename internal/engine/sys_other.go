@@ -33,7 +33,7 @@ func startProcess(c command) (process, error) {
 	}
 	cmd := exec.Command(c.name, c.args...)
 	if c.pty {
-		f, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: 50, Cols: 200})
+		f, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: 50, Cols: uint16(c.width())})
 		if err != nil {
 			return nil, err
 		}

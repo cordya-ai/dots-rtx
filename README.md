@@ -1,7 +1,7 @@
 # dots-rtx
 Application that installs and necessary tools, frameworks, SDK, NVIDIA Stack, and libraries, for RTX Spark running Windows 11 and WSL 2 (Ubuntu)
 
-Dots RTX is a terminal app that installs and uninstalls applications on an RTX
+Dots RTX is a terminal app that installs, updates and uninstalls applications on an RTX
 Spark ProArt P16, in Windows 11 on Arm and in Ubuntu under WSL 2. Native ARM64
 applications go first, then emulated ones, then those nobody has verified.
 
@@ -9,12 +9,13 @@ Copyright (C) 2027, Cordya AI. https://cordya.ai. Released under the
 [MIT License](LICENSE).
 
 > **Early version.** Version 1.2 ran on a real RTX Spark computer, and ten
-> applications failed. Version 1.2.1 answers each of them, 1.3.1 fixes boost and zlib, and 1.3 adds an
-> editable list of applications. Neither has run there yet. Install two or
+> applications failed. Version 1.2.1 answers each of them, 1.3.1 fixes boost and zlib, 1.3 adds an
+> editable list of applications, and 1.4 adds updates. None of them has run there yet. Install two or
 > three small applications before a long list.
 
 **Contents:** [Install Dots RTX](#install-dots-rtx) ·
 [Install your applications](#install-your-applications) ·
+[Update applications](#update-applications) ·
 [Uninstall applications](#uninstall-applications) ·
 [Change the list of applications](#change-the-list-of-applications) ·
 [Keys](#keys) · [If something goes wrong](#if-something-goes-wrong) ·
@@ -74,7 +75,7 @@ Dots RTX is one file. There is no setup program.
 
    A window of at least 90 columns by 32 lines shows the full layout.
 
-To update, download the new file over the old one. If the new version brings a
+To update Dots RTX itself, download the new file over the old one. If the new version brings a
 newer list of applications, it offers to update your `apps.json`: applications
 you added stay, and built-in ones get their fixes. To remove Dots RTX, delete
 the `DotsRTX` folder and `%LOCALAPPDATA%\DotsRTX`, which holds its logs.
@@ -100,6 +101,27 @@ The applications it installed stay.
    install**.
 7. At the end, go through **Left to do**. Some applications need you to sign in
    or download them yourself. Select one and press `o` to open its page.
+
+## Update applications
+
+1. Choose **Update applications** on the home screen. Dots RTX asks winget,
+   pip, npm, uv, Cargo, RubyGems, GitHub and Ubuntu what has a newer version.
+   That takes a moment and changes no application.
+2. Everything it found is selected, with the old and the new version. Clear
+   what you want to keep as it is with Space, or `n` for all, and press Enter.
+3. Close the applications you are about to update, then press Enter to start.
+   Pause, cancel and resume work as they do for an install.
+
+To look again later, choose **Look again** first.
+
+Some applications do not appear there:
+
+- **Versions fixed in the list,** such as the CUDA Toolkit, cuDNN, TensorRT for
+  RTX, llama.cpp and the AI containers. PyTorch is fixed too, but Dots RTX
+  offers its update when a newer list asks for a newer version.
+- **Tools that do not say what is new,** such as vcpkg, VS Code extensions, the
+  fonts and a few Ubuntu tools.
+- **Applications whose installed version winget cannot tell.**
 
 ## Uninstall applications
 
@@ -152,7 +174,7 @@ built-in list.
 
 | Where | Keys |
 | --- | --- |
-| Lists | Space selects, Enter reviews, `a` selects all shown, `n` none, `d` recommended, `f` filters, `/` searches, Tab switches between Install and Installed |
+| Lists | Space selects, Enter reviews, `a` selects all shown, `n` none, `d` recommended, `f` filters, `/` searches, Tab switches between Install and Installed. In Update, everything found is selected at first |
 | While it runs | `p` pauses and resumes, `c` cancels, `c` again offers to force a stop |
 | At the end | `r` tries the rest again, `o` opens the page of an application you finish by hand, `l` opens the log |
 | During and after a run | `v` changes the log level |
@@ -165,7 +187,7 @@ built-in list.
 
 Options for the command line:
 
-    dots-rtx.exe --simulate    try the interface; nothing is installed or removed, and it edits a fresh copy of the list
+    dots-rtx.exe --simulate    try the interface; nothing is installed, updated or removed, and it edits a fresh copy of the list
     dots-rtx.exe --plan        print what the recommended selection installs
     dots-rtx.exe --list        print the whole catalog
     dots-rtx.exe --log-level errors    full, warning or errors, for this session
@@ -194,6 +216,7 @@ that moment on.
 | --- | --- |
 | "Needs administrator rights" | Close Dots RTX and open it from Terminal (Admin), or choose **Reopen as administrator** on the home screen |
 | "Its installer refuses administrator mode" | Open Dots RTX in a normal Terminal window and install only that application |
+| "winget found no update that fits this installation" | The application was installed another way. Update it from its own menu or its site |
 | "winget is missing" | Install **App Installer** from the Microsoft Store |
 | "Waits for a restart" | Restart Windows, then choose **Resume the last install** |
 | "Docker Desktop is not running" | Open Docker Desktop once, accept its terms, then press `r` |

@@ -28,7 +28,10 @@ record() { # size name, columns, rows
   key Down; key Enter; key Down; key Down; key Space; key Down; key Space; shot uninstall
   $t kill-server; sleep .5
   start "$2" "$3"
-  key Down; key Down; key Down; key Enter; key Down; key Down; key Down; key Enter; shot edit
+  key Down; key Down; key Down; key Down; key Enter; key Down; key Down; key Down; key Enter; shot edit
+  $t kill-server; sleep .5
+  start "$2" "$3"
+  key Down; key Down; key Enter; seen "1.0 → 1.1"; key Down; key Space; shot update
   $t kill-server
 }
 record wide 104 36 & a=$!

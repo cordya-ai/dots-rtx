@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/evandroreis-cordya/dots-rtx/internal/plan"
 )
 
 type Result struct {
@@ -17,6 +19,7 @@ type Result struct {
 type saved struct {
 	Created  time.Time         `json:"created"`
 	Remove   bool              `json:"remove,omitempty"`
+	Update   bool              `json:"update,omitempty"`
 	Selected []string          `json:"selected"`
 	Results  map[string]Result `json:"results"`
 }
@@ -30,6 +33,13 @@ type Store struct {
 
 func NewStore(dir string, remove bool, selected []string) *Store {
 	return &Store{dir: dir, s: saved{Created: time.Now(), Remove: remove, Selected: selected, Results: map[string]Result{}}}
+}
+
+// NewStoreFor returns an empty store for a plan of any kind.
+func NewStoreFor(dir string, p *plan.Plan, selected []string) *Store {
+	s := NewStore(dir, p.Remove, selected)
+	s.s.Update = p.Update
+	return s
 }
 
 // OpenStore returns the unfinished run in dir, or nil if there is none.
@@ -50,6 +60,7 @@ func OpenStore(dir string) *Store {
 
 func (s *Store) Dir() string  { return s.dir }
 func (s *Store) Remove() bool { return s.s.Remove }
+func (s *Store) Update() bool { return s.s.Update }
 
 // Left counts the picked items that have no final result yet.
 func (s *Store) Left() int {

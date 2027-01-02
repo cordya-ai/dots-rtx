@@ -44,6 +44,7 @@ func (m *Model) runKey(k string) (tea.Model, tea.Cmd) {
 		case "enter", "esc":
 			m.screen, m.eng, m.menu = home, nil, 0
 			clear(m.drop.selected)
+			m.buildLists()
 		case "q", "ctrl+c":
 			return m, tea.Quit
 		}
@@ -111,6 +112,8 @@ func (m *Model) runTitle() string {
 	what := "Installing"
 	if s.Remove {
 		what = "Uninstalling"
+	} else if s.Update {
+		what = "Updating"
 	}
 	switch {
 	case s.Finished:
@@ -200,6 +203,8 @@ func (m *Model) runView(h int) []string {
 		phase, detail := string(it.Phase), ""
 		if s.Remove && it.Phase == engine.Installing {
 			phase = "Removing"
+		} else if s.Update && it.Phase == engine.Installing {
+			phase = "Updating"
 		}
 		if phase == "" {
 			phase = "Preparing"
@@ -244,7 +249,7 @@ func (m *Model) runView(h int) []string {
 			continue
 		}
 		it := s.Items[i]
-		icon, text, st := statusText(it.Status, s.Remove)
+		icon, text, st := statusText(it.Status, s)
 		name := sText
 		if it.Status == engine.Pending {
 			name = sGray
@@ -275,8 +280,8 @@ func (m *Model) box() []string {
 		title = "Force the current installer to stop?"
 		text = "Stopping an installer halfway can leave that application broken until you install it again. (y/n)"
 	case m.snap.AskContinue:
-		title = "Windows needs a restart before the last native applications can install"
-		text = "To keep native ARM64 first, stop here with c, restart Windows, open Dots RTX and choose Resume. Or press y to install the emulated ones now and the rest later."
+		title = "Windows needs a restart before the last native applications can finish"
+		text = "To keep native ARM64 first, stop here with c, restart Windows, open Dots RTX and choose Resume. Or press y to go on with the emulated ones now and the rest later."
 	default:
 		return nil
 	}
@@ -330,7 +335,7 @@ func (m *Model) resultView(h int) []string {
 	var parts []string
 	for _, st := range []engine.Status{engine.Done, engine.Already, engine.NeedsYou, engine.Restart, engine.Failed, engine.Blocked, engine.Canceled} {
 		if count[st] > 0 {
-			icon, text, style := statusText(st, s.Remove)
+			icon, text, style := statusText(st, s)
 			parts = append(parts, style.Render(icon+" "+fmt.Sprint(count[st])+" "+strings.ToLower(text)))
 		}
 	}
@@ -346,6 +351,9 @@ func (m *Model) resultView(h int) []string {
 		if s.Remove {
 			return append(out, "  "+sText.Render("Everything you picked was removed."))
 		}
+		if s.Update {
+			return append(out, "  "+sText.Render("Everything you picked is up to date."))
+		}
 		return append(out, "  "+sText.Render("Everything you picked is installed."))
 	}
 	out = append(out, "  "+sBold.Render("Left to do"))
@@ -355,7 +363,7 @@ func (m *Model) resultView(h int) []string {
 	top := max(0, min(m.result-rows/2, len(list)-rows))
 	for i := top; i < min(len(list), top+rows); i++ {
 		t := list[i]
-		icon, text, st := statusText(t.status, s.Remove)
+		icon, text, st := statusText(t.status, s)
 		mark := "  "
 		if i == m.result {
 			mark = sKey.Render("▌ ")

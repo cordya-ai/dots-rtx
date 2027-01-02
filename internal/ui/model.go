@@ -22,6 +22,7 @@ const (
 	home screen = iota
 	install
 	installed
+	updates
 	review
 	running
 	editing
@@ -43,8 +44,12 @@ type Model struct {
 	scanned  bool
 	inv      map[string]string
 	problems []string
-	pick     list // applications to install
-	drop     list // applications to uninstall
+	pick     list              // applications to install
+	drop     list              // applications to uninstall
+	fresh    list              // applications to update
+	newer    map[string]string // the newer versions, nil until they were looked up
+	checking bool
+	unknown  []string // where newer versions could not be looked up
 	note     string
 
 	plan    *plan.Plan
@@ -100,13 +105,14 @@ type (
 		inv      map[string]string
 		problems []string
 	}
+	newerMsg scanMsg
 )
 
 func New(version string, c *catalog.Catalog, b engine.Backend, dir string, simulated bool, level engine.Level) *Model {
 	m := &Model{version: version, backend: b, dir: dir, simulated: simulated, level: level, inv: map[string]string{}, w: 100, h: 30,
 		cfgPath: filepath.Join(dir, catalog.FileName), prog: &scanProgress{}}
-	m.pick.selected, m.drop.selected = map[string]bool{}, map[string]bool{}
-	m.drop.remove = true
+	m.pick.selected, m.drop.selected, m.fresh.selected = map[string]bool{}, map[string]bool{}, map[string]bool{}
+	m.drop.remove, m.fresh.update = true, true
 	if c == nil {
 		c = &catalog.Catalog{}
 	}
@@ -155,8 +161,13 @@ func (m *Model) useCatalog(c *catalog.Catalog) {
 			m.pick.selected[it.ID] = it.Default
 		}
 	}
+	m.buildLists()
+}
+
+func (m *Model) buildLists() {
 	m.pick.build(m)
 	m.drop.build(m)
+	m.fresh.build(m)
 }
 
 func (m *Model) has(id string) bool { _, ok := m.inv[id]; return ok }
@@ -170,7 +181,7 @@ func (m *Model) installedSet() map[string]bool {
 }
 
 func (m *Model) scan() tea.Cmd {
-	if m.scanning || !m.ready() {
+	if m.scanning || m.checking || !m.ready() {
 		return nil
 	}
 	m.scanning = true
@@ -179,6 +190,20 @@ func (m *Model) scan() tea.Cmd {
 	return func() tea.Msg {
 		inv, problems := m.backend.Scan(c, p.set)
 		return scanMsg{inv, problems}
+	}
+}
+
+// check looks for newer versions of what is installed, once per scan.
+func (m *Model) check() tea.Cmd {
+	if m.scanning || m.checking || m.newer != nil || !m.ready() {
+		return nil
+	}
+	m.checking = true
+	c, inv, p := m.cat, m.inv, &scanProgress{}
+	m.prog = p
+	return func() tea.Msg {
+		newer, problems := m.backend.Updates(c, inv, p.set)
+		return newerMsg{newer, problems}
 	}
 }
 
@@ -206,6 +231,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.snap = m.eng.Snapshot()
 			if m.snap.Finished && !was {
 				m.dialog, m.result = noDialog, 0
+				for _, it := range m.snap.Items {
+					if it.Status.OK() {
+						delete(m.newer, it.Item.ID)
+					}
+				}
 				cmd = m.scan()
 				if m.quitNow {
 					return m, tea.Quit
@@ -219,8 +249,21 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.inv == nil {
 			m.inv = map[string]string{}
 		}
-		m.pick.build(m)
-		m.drop.build(m)
+		m.buildLists()
+		if m.screen == updates {
+			return m, m.check()
+		}
+	case newerMsg:
+		m.checking = false
+		m.newer, m.unknown = msg.inv, msg.problems
+		if m.newer == nil {
+			m.newer = map[string]string{}
+		}
+		clear(m.fresh.selected)
+		for id := range m.newer {
+			m.fresh.selected[id] = true
+		}
+		m.fresh.build(m)
 	case tea.KeyMsg:
 		return m.key(msg)
 	}
@@ -245,26 +288,27 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch m.screen {
 	case home:
 		return m.homeKey(k)
-	case install, installed:
-		l := &m.pick
-		if m.screen == installed {
-			l = &m.drop
-		}
+	case install, installed, updates:
+		l := m.listOf(m.screen)
 		if l.key(m, k, msg.Runes) {
 			return m, nil
 		}
 		switch k {
 		case "tab":
-			m.screen = install + installed - m.screen
+			if m.screen != updates {
+				m.screen = install + installed - m.screen
+			}
 		case "esc":
 			m.screen = home
 		case "q":
 			return m, tea.Quit
 		case "enter":
-			if l.count(m) == 0 {
+			if m.screen == updates && m.newer != nil && len(m.newer) == 0 {
+				m.note = "There is nothing to update."
+			} else if l.count(m) == 0 && !m.scanning && !m.checking {
 				m.note = "Select at least one application with Space."
-			} else if m.scanning {
-				m.note = "Still looking at what is installed. Try again in a moment."
+			} else if m.scanning || m.checking {
+				m.note = stillLooking
 			} else {
 				m.openReview()
 			}
@@ -283,7 +327,7 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.scroll += 10
 		case "A":
 			if m.needsAdmin() > 0 {
-				st := engine.NewStore(m.dir, m.plan.Remove, m.selectedIDs())
+				st := engine.NewStoreFor(m.dir, m.plan, m.selectedIDs())
 				if err := st.Save(); err != nil {
 					m.note = err.Error()
 				} else if err := engine.RelaunchElevated(); err != nil {
@@ -294,7 +338,7 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		case "enter":
 			if m.planErr == nil && len(m.plan.Entries)+len(m.plan.Manual) > 0 {
-				st := engine.NewStore(m.dir, m.plan.Remove, m.selectedIDs())
+				st := engine.NewStoreFor(m.dir, m.plan, m.selectedIDs())
 				if err := st.Save(); err != nil {
 					m.note = "Could not save the run: " + err.Error()
 					return m, nil
@@ -308,11 +352,20 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) selection() map[string]bool {
-	l := &m.pick
-	if m.from == installed {
-		l = &m.drop
+const stillLooking = "Still looking at this computer. Try again in a moment."
+
+func (m *Model) listOf(s screen) *list {
+	switch s {
+	case installed:
+		return &m.drop
+	case updates:
+		return &m.fresh
 	}
+	return &m.pick
+}
+
+func (m *Model) selection() map[string]bool {
+	l := m.listOf(m.from)
 	s := map[string]bool{}
 	for id, on := range l.selected {
 		if it := m.cat.Get(id); on && it != nil && l.can(m, it) {
@@ -335,9 +388,12 @@ func (m *Model) selectedIDs() []string {
 
 func (m *Model) openReview() {
 	m.from, m.screen, m.scroll = m.screen, review, 0
-	if m.from == installed {
+	switch m.from {
+	case installed:
 		m.plan, m.planErr = plan.BuildRemoval(m.cat, m.selection()), nil
-	} else {
+	case updates:
+		m.plan, m.planErr = plan.BuildUpdate(m.cat, m.selection()), nil
+	default:
 		m.plan, m.planErr = plan.Build(m.cat, m.selection(), m.installedSet())
 	}
 }
@@ -361,10 +417,14 @@ func (m *Model) resume() {
 		sel[id] = true
 	}
 	m.from = install
-	if st.Remove() {
+	switch {
+	case st.Remove():
 		m.from = installed
 		m.plan, m.planErr = plan.BuildRemoval(m.cat, sel), nil
-	} else {
+	case st.Update():
+		m.from = updates
+		m.plan, m.planErr = plan.BuildUpdate(m.cat, sel), nil
+	default:
 		m.plan, m.planErr = plan.Build(m.cat, sel, m.installedSet())
 	}
 	if m.planErr != nil {
@@ -416,6 +476,8 @@ func (m *Model) choices() []choice {
 		what := "install"
 		if st.Remove() {
 			what = "removal"
+		} else if st.Update() {
+			what = "update"
 		}
 		c = append(c, choice{"resume", "Resume the last " + what, fmt.Sprintf("%d left, from %s", st.Left(), st.Created().Format("2 Jan 15:04"))})
 	}
@@ -426,12 +488,22 @@ func (m *Model) choices() []choice {
 		hint = fmt.Sprintf("%d found. See them and uninstall the ones you pick", len(m.inv))
 	}
 	c = append(c, choice{"installed", "Installed applications", hint})
+	hint = "Find newer versions of what you have"
+	switch {
+	case m.checking:
+		hint = "Looking for newer versions…"
+	case len(m.newer) > 0:
+		hint = plural(len(m.newer), "newer version", "newer versions") + " found. Pick what to update"
+	case m.newer != nil:
+		hint = "No newer versions found"
+	}
+	c = append(c, choice{"updates", "Update applications", hint})
 	if !m.backend.Elevated() {
 		c = append(c, choice{"admin", "Reopen as administrator", "Many installers need it, and Windows then asks only once"})
 	}
 	c = append(c, choice{"log", "Log level: " + m.level.String(), levelHint[m.level]})
 	c = append(c, choice{"apps", "Edit the application list", "Add, change or remove applications, saved in " + filepath.Base(m.cfgPath)})
-	return append(c, choice{"scan", "Look again", "Check what is installed right now"}, choice{"quit", "Quit", ""})
+	return append(c, choice{"scan", "Look again", "Check what is installed right now, and its updates"}, choice{"quit", "Quit", ""})
 }
 
 func (m *Model) homeKey(k string) (tea.Model, tea.Cmd) {
@@ -447,8 +519,8 @@ func (m *Model) homeKey(k string) (tea.Model, tea.Cmd) {
 	case "enter", " ":
 		switch c[m.menu].id {
 		case "resume":
-			if m.scanning {
-				m.note = "Still looking at what is installed. Try again in a moment."
+			if m.scanning || m.checking {
+				m.note = stillLooking
 			} else {
 				m.resume()
 			}
@@ -458,6 +530,9 @@ func (m *Model) homeKey(k string) (tea.Model, tea.Cmd) {
 			m.screen = install
 		case "installed":
 			m.screen = installed
+		case "updates":
+			m.screen = updates
+			return m, m.check()
 		case "admin":
 			if err := engine.RelaunchElevated(); err != nil {
 				m.note = "Windows did not open it as administrator."
@@ -467,6 +542,9 @@ func (m *Model) homeKey(k string) (tea.Model, tea.Cmd) {
 		case "log":
 			m.nextLevel()
 		case "scan":
+			if !m.checking {
+				m.newer = nil
+			}
 			return m, m.scan()
 		case "quit":
 			return m, tea.Quit
@@ -522,7 +600,7 @@ func (m *Model) homeView(h int) []string {
 			out = append(out, "  "+sGray.Render(fit(f[0], 17))+f[1])
 		}
 	}
-	for i, p := range m.problems {
+	for i, p := range append(m.problems[:len(m.problems):len(m.problems)], m.unknown...) {
 		if i == 2 {
 			break
 		}
@@ -575,6 +653,10 @@ func (m *Model) reviewLines() []string {
 		}
 		return out
 	}
+	if p.Update {
+		add("  " + sBold.Render(plural(len(p.Entries), "application", "applications")+" will be updated"))
+		block(sGray.Render, "Close these applications first. An installer can fail, or close them for you, while they are open.")
+	}
 	added := 0
 	for _, e := range p.Entries {
 		if e.Added {
@@ -585,9 +667,11 @@ func (m *Model) reviewLines() []string {
 	if added > 0 {
 		s += fmt.Sprintf(", %d of them because others need them", added)
 	}
-	add("  " + sBold.Render(s))
+	if !p.Update {
+		add("  " + sBold.Render(s))
+	}
 	if n := m.needsAdmin(); n > 0 {
-		block(sWarn.Render, plural(n, "application needs", "applications need")+" administrator rights and will not install in this window. Press A to reopen as administrator and keep your selection.")
+		block(sWarn.Render, plural(n, "application needs", "applications need")+" administrator rights and will not run in this window. Press A to reopen as administrator and keep your selection.")
 	}
 	n := 0
 	for _, phase := range plan.Phases {
@@ -612,6 +696,9 @@ func (m *Model) reviewLines() []string {
 			l := fmt.Sprintf("  %s %s", sDim.Render(fmt.Sprintf("%3d", n)), sText.Render(e.Item.Name))
 			if e.Item.Target == "wsl" {
 				l += sDim.Render("  Ubuntu")
+			}
+			if p.Update && m.newer[e.Item.ID] != "" {
+				l += "  " + sGray.Render(versions(m.inv[e.Item.ID], m.newer[e.Item.ID]))
 			}
 			if e.Added {
 				l += sInfo.Render("  needed by your selection")
@@ -648,11 +735,16 @@ func (m *Model) View() string {
 	case installed:
 		sub = fmt.Sprintf("Installed   %d found, %d selected to uninstall", len(m.inv), m.drop.count(m))
 		keys = []key{{"Space", "select"}, {"Enter", "review"}, {"a", "all shown"}, {"n", "none"}, {"f", "filter"}, {"/", "search"}, {"←→", "group"}, {"Tab", "install"}, {"Esc", "home"}}
+	case updates:
+		sub = fmt.Sprintf("Update   %d found, %d selected", len(m.newer), m.fresh.count(m))
+		keys = []key{{"Space", "select"}, {"Enter", "review"}, {"a", "all shown"}, {"n", "none"}, {"f", "filter"}, {"/", "search"}, {"←→", "group"}, {"Esc", "home"}}
 	case review:
 		sub = "Review before installing"
 		do := "start installing"
 		if m.plan.Remove {
 			sub, do = "Review before uninstalling", "uninstall them"
+		} else if m.plan.Update {
+			sub, do = "Review before updating", "start updating"
 		}
 		keys = []key{{"Enter", do}, {"↑↓", "scroll"}, {"Esc", "change"}}
 		if m.needsAdmin() > 0 {
@@ -673,7 +765,7 @@ func (m *Model) View() string {
 	}
 	out := m.head(sub)
 	h := m.h - len(out) - 2
-	showScan := m.scanning && (m.screen == home || m.screen == installed) && h > 8
+	showScan := (m.scanning || m.checking) && (m.screen == home || m.screen == installed || m.screen == updates) && h > 8
 	if showScan {
 		out = append(out, m.scanLine(), "")
 		h -= 2
@@ -688,6 +780,8 @@ func (m *Model) View() string {
 		body = m.pick.view(m, m.w, h)
 	case installed:
 		body = m.drop.view(m, m.w, h)
+	case updates:
+		body = m.fresh.view(m, m.w, h)
 	case review:
 		lines := m.reviewLines()
 		m.scroll = max(0, min(m.scroll, len(lines)-h))
@@ -734,7 +828,11 @@ func (m *Model) scanLine() string {
 		frac = float64(done) / float64(total)
 		count = fmt.Sprintf(" %d of %d", done, total)
 	}
-	s := "  " + sTitle.Render("Looking at what is installed ") + bar(max(10, min(36, m.w/4)), frac, m.tick, green) + sGray.Render(count)
+	what := "Looking at what is installed "
+	if m.checking {
+		what = "Looking for newer versions "
+	}
+	s := "  " + sTitle.Render(what) + bar(max(10, min(36, m.w/4)), frac, m.tick, green) + sGray.Render(count)
 	if len(left) > 0 {
 		s += sDim.Render("   " + strings.Join(left, ", "))
 	}

@@ -126,10 +126,16 @@ func tryAgainCode(code uint32) bool {
 	return false
 }
 
-func wingetArgs(s catalog.Step) []string {
+func wingetArgs(s catalog.Step, update bool) []string {
 	src := s.Source
 	if src == "" {
 		src = "winget"
+	}
+	if update {
+		// winget stays with the architecture that is installed, and the
+		// override of an install step is not meant for an update.
+		return []string{"upgrade", "--exact", "--id", s.ID, "--source", src, "--silent",
+			"--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"}
 	}
 	a := []string{"install", "--exact", "--id", s.ID, "--source", src}
 	if s.Arch != "" {
@@ -148,13 +154,13 @@ var retryWait = 10 * time.Second
 func (r *Real) winget(j *Job, s catalog.Step) error {
 	// winget cannot see every copy of an application, and some installers fail
 	// when a newer one is there.
-	if d := j.Item.Detect; d != nil && d.Type == "path" && pathFound(d.Values) {
+	if d := j.Item.Detect; !j.Update && d != nil && d.Type == "path" && pathFound(d.Values) {
 		j.Logf("It is already on this computer")
 		return &stop{Already, ""}
 	}
 	for try := 1; ; try++ {
 		rd := newWingetReader(j)
-		code, frozen, err := run(j, command{name: "winget", args: wingetArgs(s), pty: true, pause: suspendDL,
+		code, frozen, err := run(j, command{name: "winget", args: wingetArgs(s, j.Update), pty: true, pause: suspendDL,
 			sink: sinkFunc(rd.Write)})
 		if err != nil {
 			return explainStart("winget", err)
@@ -176,6 +182,14 @@ func (r *Real) winget(j *Job, s catalog.Step) error {
 				return err
 			}
 			continue
+		}
+		if j.Update {
+			switch c {
+			case 0x8A15002B, 0x8A150014, 0x8A15004F:
+				return stopf(NeedsYou, "winget found no update that fits this installation. Update it from the application itself")
+			case 0x8A150068:
+				return stopf(NeedsYou, "It is pinned in winget. Run winget pin remove, then retry")
+			}
 		}
 		if e := wingetCodes[c]; e != nil {
 			return e
@@ -239,30 +253,40 @@ func checkSignature(j *Job, file string) error {
 
 var githubAPI = "https://api.github.com"
 
-func (r *Real) github(j *Job, s catalog.Step) error {
-	req, err := http.NewRequest("GET", githubAPI+"/repos/"+s.Repo+"/releases/latest", nil)
+type githubRelease struct {
+	Tag    string `json:"tag_name"`
+	Assets []struct {
+		Name   string `json:"name"`
+		URL    string `json:"browser_download_url"`
+		Digest string `json:"digest"`
+	} `json:"assets"`
+}
+
+func latestRelease(repo string) (rel githubRelease, status string, err error) {
+	req, err := http.NewRequest("GET", githubAPI+"/repos/"+repo+"/releases/latest", nil)
 	if err != nil {
-		return err
+		return
 	}
 	req.Header.Set("User-Agent", "dots-rtx")
 	res, err := httpClient.Do(req)
 	if err != nil {
-		return err
+		return
 	}
 	defer res.Body.Close()
-	var rel struct {
-		Tag    string `json:"tag_name"`
-		Assets []struct {
-			Name   string `json:"name"`
-			URL    string `json:"browser_download_url"`
-			Digest string `json:"digest"`
-		} `json:"assets"`
-	}
 	if res.StatusCode != 200 {
-		return stopf(NeedsYou, "GitHub answered %s. Open the page to download it", res.Status)
+		return rel, res.Status, nil
 	}
-	if err := json.NewDecoder(res.Body).Decode(&rel); err != nil {
+	err = json.NewDecoder(res.Body).Decode(&rel)
+	return
+}
+
+func (r *Real) github(j *Job, s catalog.Step) error {
+	rel, status, err := latestRelease(s.Repo)
+	if err != nil {
 		return err
+	}
+	if status != "" {
+		return stopf(NeedsYou, "GitHub answered %s. Open the page to download it", status)
 	}
 	re := regexp.MustCompile(s.Match)
 	for _, a := range rel.Assets {

@@ -1,4 +1,5 @@
-// Package plan turns a selection into an ordered list of installs or removals.
+// Package plan turns a selection into an ordered list of installs, updates or
+// removals.
 package plan
 
 import (
@@ -19,6 +20,7 @@ type Entry struct {
 
 type Plan struct {
 	Remove  bool
+	Update  bool
 	Entries []Entry
 	Manual  []*catalog.Item // pages to open at the end; nothing runs for these
 }
@@ -92,6 +94,20 @@ func Build(c *catalog.Catalog, selected, installed map[string]bool) (*Plan, erro
 		}
 	}
 	return p, nil
+}
+
+// BuildUpdate orders updates like installs: native first. Nothing is added,
+// because everything in it is installed already.
+func BuildUpdate(c *catalog.Catalog, selected map[string]bool) *Plan {
+	p := &Plan{Update: true}
+	for _, phase := range Phases {
+		for _, it := range c.Items {
+			if selected[it.ID] && it.Arch == phase && len(it.UpdateSteps()) > 0 {
+				p.Entries = append(p.Entries, Entry{Item: it})
+			}
+		}
+	}
+	return p
 }
 
 // BuildRemoval orders removals so that nothing loses what it needs before it

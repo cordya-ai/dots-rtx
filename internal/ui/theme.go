@@ -208,8 +208,10 @@ func archColor(a catalog.Arch) lipgloss.Color {
 	return gray
 }
 
-// statusText names a result. The words differ between installs and removals.
-func statusText(s engine.Status, remove bool) (icon, text string, st lipgloss.Style) {
+// statusText names a result. The words differ between installs, updates
+// and removals.
+func statusText(s engine.Status, run engine.Snapshot) (icon, text string, st lipgloss.Style) {
+	remove := run.Remove
 	switch s {
 	case engine.Running:
 		if remove {
@@ -220,10 +222,16 @@ func statusText(s engine.Status, remove bool) (icon, text string, st lipgloss.St
 		if remove {
 			return "✓", "Removed", sGreen
 		}
+		if run.Update {
+			return "✓", "Updated", sGreen
+		}
 		return "✓", "Installed", sGreen
 	case engine.Already:
 		if remove {
 			return "✓", "Was not installed", sGray
+		}
+		if run.Update {
+			return "✓", "Already up to date", sGray
 		}
 		return "✓", "Already installed", sGray
 	case engine.Failed:
