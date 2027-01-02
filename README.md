@@ -37,9 +37,9 @@ Copyright (C) 2027, Cordya AI. https://cordya.ai. Released under the
 
 Dots RTX is one file. There is no setup program.
 
-1. **Download it.** Open [dots-rtx.vercel.app](https://dots-rtx.vercel.app),
-   sign in with a Vercel account that belongs to the Cordya AI team, and select
-   **Download for Windows on Arm**.
+1. **Download it.** Get `dots-rtx.exe` from
+   [dots-rtx.vercel.app](https://dots-rtx.vercel.app) or from the
+   [latest release](https://github.com/cordya-ai/dots-rtx/releases/latest).
 2. **Check the file (optional).** Open Windows Terminal and run:
 
    ```powershell
@@ -47,7 +47,8 @@ Dots RTX is one file. There is no setup program.
    Get-FileHash .\dots-rtx.exe
    ```
 
-   The result must match the SHA-256 on the download page.
+   The result must match the SHA-256 on the site, under **Check the file you
+   downloaded**.
 3. **Put it in its own folder.**
 
    ```powershell
@@ -581,5 +582,17 @@ The tests run on Linux or macOS with stand-ins for the Windows tools. The
 catalog is `internal/catalog/catalog.json`. After a change to it, update the
 list above with `go test . -update`.
 
-`web/` is the download page. Vercel builds it, together with the program, from
-`vercel.json`.
+## The website
+
+`web/` is [dots-rtx.vercel.app](https://dots-rtx.vercel.app). Vercel builds it on
+every push. To build it yourself you need Node 22 or later:
+
+    node web/build.mjs                          writes web/public
+    python3 -m http.server -d web/public        serves it
+
+- The list of applications and its numbers come from `catalog.json`.
+- The download, its version and its checksum come from the latest GitHub
+  release. Attach `dots-rtx.exe` to every release, or the build stops.
+- The screens are recorded from simulation mode. After a change to the
+  interface, run `bash web/capture.sh` (needs tmux).
+- Colors, type and components follow Anima, the design system of Cordya AI.

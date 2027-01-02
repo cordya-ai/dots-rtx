@@ -2,9 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "bash web/build.sh",
+  "buildCommand": "node web/build.mjs",
   "outputDirectory": "web/public",
-  "headers": [
-    { "source": "/dots-rtx.exe", "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"dots-rtx.exe\"" }] }
+  "redirects": [
+    { "source": "/dots-rtx.exe", "destination": "https://github.com/cordya-ai/dots-rtx/releases/latest/download/dots-rtx.exe", "permanent": false }
   ]
 }
