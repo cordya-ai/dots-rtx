@@ -13,8 +13,6 @@ in the terminal, and it is free and open source.
 [Releases](https://github.com/cordya-ai/dots-rtx/releases) ·
 [Contact](mailto:contacts@cordya.ai)
 
-![Dots RTX installing applications, with overall progress, the current download and the log](docs/install.png)
-
 > [!WARNING]
 > **Dots RTX is an early version.** Its first runs on a real RTX Spark found
 > installs that failed, and later releases address them. Updates were tested
@@ -126,6 +124,8 @@ To remove Dots RTX, delete `dots-rtx.exe` and `%LOCALAPPDATA%\DotsRTX`, which
 holds its settings, list and logs. The applications it installed stay.
 
 ## Install your applications
+
+![Dots RTX installing applications, with overall progress, the current download and the log](docs/install.png)
 
 1. On the home screen, wait until **Installed applications** shows a number.
    Then choose **Install applications**. What you already have is marked with
