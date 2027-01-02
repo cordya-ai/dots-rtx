@@ -91,6 +91,9 @@ const page = read("index.html")
 const out = new URL("public/", web);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-cpSync(new URL("static/", web), out, { recursive: true });
+// cordya.ai/dots-rtx shows this site, so everything lives under that path.
+// The page is also at the root, for dots-rtx.vercel.app.
+cpSync(new URL("static/", web), new URL("dots-rtx/", out), { recursive: true });
+writeFileSync(new URL("dots-rtx/index.html", out), page);
 writeFileSync(new URL("index.html", out), page);
 console.log(`Site for Dots RTX ${release.version}, ${release.size} MB, sha256 ${release.sha}`);
