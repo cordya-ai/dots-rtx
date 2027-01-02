@@ -11,9 +11,13 @@ whether the problem is still there.
 
 ## Report a vulnerability
 
-Write to [contacts@cordya.ai](mailto:contacts@cordya.ai) with "Dots RTX
-security" in the subject. Please do not open a public issue, pull request or
-discussion about it.
+Use GitHub's private form:
+[report a vulnerability](https://github.com/cordya-ai/dots-rtx/security/advisories/new).
+Only the maintainers can read it. If you have no GitHub account, write to
+[contacts@cordya.ai](mailto:contacts@cordya.ai) with "Dots RTX security" in the
+subject.
+
+Please do not open a public issue, pull request or discussion about it.
 
 Include what you can of this:
 
