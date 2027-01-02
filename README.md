@@ -676,7 +676,8 @@ site's screens.
 
 Questions, ideas, or a fleet of RTX Spark machines to set up? Write to
 [contacts@cordya.ai](mailto:contacts@cordya.ai). To report a problem, open an
-[issue](https://github.com/cordya-ai/dots-rtx/issues).
+[issue](https://github.com/cordya-ai/dots-rtx/issues). For a security problem,
+follow the [security policy](SECURITY.md) instead.
 
 ## License
 
