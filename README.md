@@ -1,87 +1,131 @@
-# Dots RTX
-Application that installs necessary tools, frameworks, SDK, NVIDIA Stack, and libraries for RTX Spark running Windows 11 and WSL 2 (Ubuntu)
+<h1 align="center">
+  <img src="docs/banner.svg" alt="Dots RTX" width="860">
+</h1>
 
-Dots RTX is a terminal app that installs, updates, and uninstalls applications on an RTX
-Spark ProArt P16, in Windows 11 on ARM and in Ubuntu under WSL 2. Native ARM64
-applications go first, then emulated ones, then those nobody has verified.
+**The Ultimate Tool to install and update AI and Game Development environments for RTX Spark machines.**
 
-Copyright (C) 2027, Cordya AI. https://cordya.ai. Released under the
-[MIT License](LICENSE).
+Choose from a built-in list of applications, and Dots RTX sets them up in
+Windows 11 on Arm and in Ubuntu under WSL 2, native ARM64 builds first. It runs
+in the terminal, and it is free and open source.
 
-> **Early version.** Version 1.2 ran on a real RTX Spark computer, and ten
-> applications failed. Version 1.2.1 answers each of them, 1.3.1 fixes boost and zlib, 1.3 adds an
-> editable list of applications, and 1.4 adds updates. None of them has run there yet. Install two or
-> three small applications before a long list.
+**[Download for Windows on Arm](https://github.com/cordya-ai/dots-rtx/releases/latest/download/dots-rtx.exe)** ·
+[Website](https://cordya.ai/dots-rtx) ·
+[Releases](https://github.com/cordya-ai/dots-rtx/releases) ·
+[Contact](mailto:contacts@cordya.ai)
 
-**Contents:** [Install Dots RTX](#install-dots-rtx) ·
-[Install your applications](#install-your-applications) ·
-[Update applications](#update-applications) ·
-[Uninstall applications](#uninstall-applications) ·
-[Change the list of applications](#change-the-list-of-applications) ·
-[Keys](#keys) · [If something goes wrong](#if-something-goes-wrong) ·
-[Safety](#safety) · [All applications](#all-applications) ·
-[Build it yourself](#build-it-yourself)
+> [!WARNING]
+> **Dots RTX is an early version.** Its first runs on a real RTX Spark found
+> installs that failed, and later releases address them. Updates were tested
+> with stand-ins for the Windows tools, not yet on a real machine. Begin with
+> two or three small applications before a long list.
 
-## Before you start
+## Contents
 
-- An RTX Spark ProArt P16 with Windows 11 on Arm. The program is ARM64 only and
-  does not start on Intel or AMD computers.
-- An account that can approve administrator requests.
-- An internet connection, and plenty of free disk space for a long list. The
-  home screen warns you below 100 GB.
-- winget, which comes with Windows 11. To check, open Windows Terminal and run
-  `winget --version`. If that fails, install **App Installer** from the
-  Microsoft Store.
-- Install all Windows updates and restart first.
+- [Why Dots RTX](#why-dots-rtx)
+- [Features](#features)
+- [Get started](#get-started)
+- [Install your applications](#install-your-applications)
+- [Update applications](#update-applications)
+- [Uninstall applications](#uninstall-applications)
+- [Change the list of applications](#change-the-list-of-applications)
+- [Keys and options](#keys-and-options)
+- [Log level](#log-level)
+- [If something goes wrong](#if-something-goes-wrong)
+- [Safety](#safety)
+- [All applications](#all-applications)
+- [Build it yourself](#build-it-yourself)
+- [The website](#the-website)
+- [Contact](#contact)
+- [License](#license)
 
-## Install Dots RTX
+## Why Dots RTX
 
-Dots RTX is one file. There is no setup program.
+RTX Spark is new, and setting it up by hand is slow. It runs Windows on Arm.
+Some software has a native ARM64 build, some only runs through emulation, and
+the AI tools are split between Windows and Linux. Dots RTX keeps track of which
+is which, so you don't have to.
 
-1. **Download it.** Get `dots-rtx.exe` from
-   [cordya.ai/dots-rtx](https://cordya.ai/dots-rtx) or from the
-   [latest release](https://github.com/cordya-ai/dots-rtx/releases/latest).
-2. **Check the file (optional).** Open Windows Terminal and run:
+| What it takes | By hand | With Dots RTX |
+| --- | --- | --- |
+| Get the right build | Look for an ARM64 version on every download page | Every application in the list is already labeled native, emulated or not verified |
+| Install in the right order | Find out what was missing when something fails | It adds what your selection needs and puts that first |
+| Set up Windows and Ubuntu | Switch between two systems and several package managers | One list covers both, and it sets up WSL 2 for you |
+| Trust the files | Check signatures and checksums yourself, or skip it | An installer it downloads directly runs only with a matching checksum or a valid signature |
+| Keep it up to date | Ask winget, pip, npm, Cargo and Ubuntu, one after the other | It asks all of them at once and updates what you pick |
+| Undo it | Remember what you installed, and from where | It shows what is on the computer and uninstalls what you pick |
+
+## Features
+
+- **Two environments on one machine.** For AI development: CUDA and PyTorch,
+  models that run on your own machine, notebooks, coding agents and NVIDIA's
+  containers. For game development: engines and 3D tools, compilers, graphics
+  SDKs and profilers. See [all applications](#all-applications).
+- **Choose what you want.** Filter by native, emulated, Windows or Ubuntu, or
+  search by name. What you already have is marked with a green dot.
+- **See the plan before it runs.** You get the exact order, and a note on
+  anything added because your selection needs it.
+- **Pause, cancel, pick it up later.** If you cancel, the next start offers to
+  resume.
+- **Bring it all up to date.** It shows the old and new version side by side,
+  in Windows and in Ubuntu, and you pick what to update.
+- **Remove what you don't need.** Before it uninstalls, it names every folder
+  it will delete and every application that may stop working.
+- **Make the list your own.** Add, change or remove applications in the
+  built-in editor. The list is one JSON file, so you can keep it in a
+  repository and use the same one on every machine.
+
+## Get started
+
+You need:
+
+- An RTX Spark machine with Windows 11 on Arm. Dots RTX does not start on Intel
+  or AMD computers.
+- An administrator account and an internet connection.
+- Plenty of free disk space for a long list. The home screen warns you below
+  100 GB.
+- winget, which comes with Windows 11. If `winget --version` fails in Windows
+  Terminal, install **App Installer** from the Microsoft Store.
+
+Install all Windows updates and restart first.
+
+1. **Download it.** Get
+   [dots-rtx.exe](https://github.com/cordya-ai/dots-rtx/releases/latest/download/dots-rtx.exe).
+   Dots RTX is one file, with no setup program.
+2. **Check the file (optional).** Open Windows Terminal, run this, and compare
+   the result with the SHA-256 on [the site](https://cordya.ai/dots-rtx), under
+   **Check the file you downloaded**.
 
    ```powershell
-   cd ~\Downloads
-   Get-FileHash .\dots-rtx.exe
+   Get-FileHash $HOME\Downloads\dots-rtx.exe
    ```
 
-   The result must match the SHA-256 on the site, under **Check the file you
-   downloaded**.
-3. **Put it in its own folder.**
+3. **Try the simulation.** It shows the whole interface and changes nothing.
 
    ```powershell
-   mkdir ~\DotsRTX
-   move .\dots-rtx.exe ~\DotsRTX
-   cd ~\DotsRTX
+   & $HOME\Downloads\dots-rtx.exe --simulate
    ```
 
-4. **Try the simulation.** It shows the whole interface and changes nothing:
+   The file is not signed yet. If Windows shows "Windows protected your PC",
+   select **More info**, then **Run anyway**.
+4. **Run it for real.** Right-click Start, open **Terminal (Admin)**, and run it
+   without the option.
 
    ```powershell
-   .\dots-rtx.exe --simulate
-   ```
-
-   The file is not signed. If Windows shows "Windows protected your PC", select
-   **More info**, then **Run anyway**.
-5. **Open it for real, as administrator.** Right-click the Start button, select
-   **Terminal (Admin)** and approve the request. Then run:
-
-   ```powershell
-   & "$HOME\DotsRTX\dots-rtx.exe"
+   & $HOME\Downloads\dots-rtx.exe
    ```
 
    A window of at least 90 columns by 32 lines shows the full layout.
 
-To update Dots RTX itself, download the new file over the old one. If the new version brings a
-newer list of applications, it offers to update your `apps.json`: applications
-you added stay, and built-in ones get their fixes. To remove Dots RTX, delete
-the `DotsRTX` folder and `%LOCALAPPDATA%\DotsRTX`, which holds its logs.
-The applications it installed stay.
+To update Dots RTX itself, download the new file over the old one. If the new
+version brings a newer list of applications, it offers to update your
+`apps.json`: applications you added stay, and built-in ones get their fixes.
+
+To remove Dots RTX, delete `dots-rtx.exe` and `%LOCALAPPDATA%\DotsRTX`, which
+holds its settings, list and logs. The applications it installed stay.
 
 ## Install your applications
+
+![Dots RTX installing applications, with overall progress, the current download and the log](docs/install.png)
 
 1. On the home screen, wait until **Installed applications** shows a number.
    Then choose **Install applications**. What you already have is marked with
@@ -103,6 +147,8 @@ The applications it installed stay.
    or download them yourself. Select one and press `o` to open its page.
 
 ## Update applications
+
+![The Update screen, with the installed and the new version of each application](docs/update.png)
 
 1. Choose **Update applications** on the home screen. Dots RTX asks winget,
    pip, npm, uv, Cargo, RubyGems, GitHub and Ubuntu what has a newer version.
@@ -170,7 +216,7 @@ Applications you added stay; built-in applications you changed come back as
 they are built in. **R** in the editor replaces the whole file with the
 built-in list.
 
-## Keys
+## Keys and options
 
 | Where | Keys |
 | --- | --- |
@@ -603,19 +649,39 @@ You need Go 1.27.
 
 The tests run on Linux or macOS with stand-ins for the Windows tools. The
 catalog is `internal/catalog/catalog.json`. After a change to it, update the
-list above with `go test . -update`.
+list above with `go test . -update`. After a change to the version or the logo,
+update the banner with `go test ./internal/ui -update`.
 
 ## The website
 
 `web/` is [cordya.ai/dots-rtx](https://cordya.ai/dots-rtx), also at
-[dots-rtx.vercel.app](https://dots-rtx.vercel.app). Vercel builds it on every push. To build it yourself you need Node 22 or later:
+[dots-rtx.vercel.app](https://dots-rtx.vercel.app). Vercel builds it on every
+push. To build it yourself you need Node 22 or later:
 
     node web/build.mjs                          writes web/public
     python3 -m http.server -d web/public        serves it
 
 - The list of applications and its numbers come from `catalog.json`.
 - The download, its version and its checksum come from the latest GitHub
-  release. Attach `dots-rtx.exe` to every release, or the build stops.
+  release. Attach `dots-rtx.exe` to every release, or the build stops. Deploy
+  the site again after a release, because it only looks when it is built.
 - The screens are recorded from simulation mode. After a change to the
   interface, run `bash web/capture.sh` (needs tmux).
 - Colors, type and components follow Anima, the design system of Cordya AI.
+
+`docs/install.png` and `docs/update.png` in this README are pictures of the
+site's screens.
+
+## Contact
+
+Questions, ideas, or a fleet of RTX Spark machines to set up? Write to
+[contacts@cordya.ai](mailto:contacts@cordya.ai). To report a problem, open an
+[issue](https://github.com/cordya-ai/dots-rtx/issues).
+
+## License
+
+Copyright (C) 2027, [Cordya AI](https://cordya.ai). Released under the
+[MIT License](LICENSE).
+
+NVIDIA, RTX and CUDA are trademarks of NVIDIA Corporation. Other names belong to
+their owners.
