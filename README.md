@@ -38,7 +38,7 @@ Copyright (C) 2027, Cordya AI. https://cordya.ai. Released under the
 Dots RTX is one file. There is no setup program.
 
 1. **Download it.** Get `dots-rtx.exe` from
-   [dots-rtx.vercel.app](https://dots-rtx.vercel.app) or from the
+   [cordya.ai/dots-rtx](https://cordya.ai/dots-rtx) or from the
    [latest release](https://github.com/cordya-ai/dots-rtx/releases/latest).
 2. **Check the file (optional).** Open Windows Terminal and run:
 
@@ -584,8 +584,8 @@ list above with `go test . -update`.
 
 ## The website
 
-`web/` is [dots-rtx.vercel.app](https://dots-rtx.vercel.app). Vercel builds it on
-every push. To build it yourself you need Node 22 or later:
+`web/` is [cordya.ai/dots-rtx](https://cordya.ai/dots-rtx), also at
+[dots-rtx.vercel.app](https://dots-rtx.vercel.app). Vercel builds it on every push. To build it yourself you need Node 22 or later:
 
     node web/build.mjs                          writes web/public
     python3 -m http.server -d web/public        serves it
